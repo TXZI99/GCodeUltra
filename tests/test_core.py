@@ -11,6 +11,8 @@ from gcu import core, agent, service, models
 
 class Checks(unittest.TestCase):
     def setUp(self):
+        from language_fixture import use_language
+        use_language(self, 'tr')
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.dir = Path(temp.name).resolve()

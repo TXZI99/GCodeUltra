@@ -1,5 +1,8 @@
 """GCU desktop. Only the CLI worker mutates cloud resources."""
 
+from .i18n import tr, language, set_language, reload_language, LANGUAGES
+from .translations import EN
+
 import os, json, sys, time, html
 from pathlib import Path
 from PySide6.QtCore import Qt, QProcess, QTimer, QSettings, QProcessEnvironment, QSize
@@ -73,12 +76,16 @@ def field(layout, name, control, weight=1):
 
 
 def money(x):
-    return f"{float(x):,.2f}".translate(str.maketrans(",.", ".,"))
+    return (
+        f"{float(x):,.2f}"
+        if language() == "en"
+        else f"{float(x):,.2f}".translate(str.maketrans(",.", ".,"))
+    )
 
 
 def span(minutes):
     h, m = divmod(int(minutes), 60)
-    return f"{h} sa {m:02} dk"
+    return tr("{} sa {} dk", f"{h}", f"{m:02}")
 
 
 def stamp(t):
@@ -118,14 +125,16 @@ class ChatView(QTextEdit):
         c.movePosition(QTextCursor.End)
         if line.startswith("› "):
             c.insertHtml(
-                '<p style="margin-top:18px;color:#78e3cd;font-weight:600">Sen</p><p style="margin-top:6px;margin-bottom:16px">'
+                tr(
+                    '<p style="margin-top:18px;color:#78e3cd;font-weight:600">Sen</p><p style="margin-top:6px;margin-bottom:16px">'
+                )
                 + html.escape(line[2:]).replace("\n", "<br>")
                 + '</p><p style="color:#92b4ef;font-weight:600">GCodeUltra</p>'
             )
         else:
             color = (
                 "#efae92"
-                if line.startswith("Hata")
+                if line.startswith(tr("Hata"))
                 else "#97aebd"
                 if line.startswith(("G4 ·", "  "))
                 else "#dbe5ed"
@@ -143,6 +152,7 @@ class ChatView(QTextEdit):
 class Window(QMainWindow):
     def __init__(self, root=None):
         super().__init__()
+        self.language_code = reload_language()
         self.setWindowTitle("GCodeUltra  ·  " + VERSION)
         self.setWindowIcon(QIcon(logo()))
         self.resize(1160, 762)
@@ -192,16 +202,16 @@ class Window(QMainWindow):
         brand.addWidget(sym)
         brand.addWidget(label("GCodeUltra", "brand"), 1)
         side.addSpacing(15)
-        self.choose = button("Proje seç", self.pick, "", "folder")
+        self.choose = button(tr("Proje seç"), self.pick, "", "folder")
         self.choose.setMinimumHeight(40)
         side.addWidget(self.choose)
         self.titles = [
-            "Proje sohbeti",
-            "Oturumlar",
-            "Model kütüphanesi",
-            "Maliyet hesabı",
+            tr("Proje sohbeti"),
+            tr("Oturumlar"),
+            tr("Model kütüphanesi"),
+            tr("Maliyet hesabı"),
             "Google Cloud",
-            "GPU yönetimi",
+            tr("GPU yönetimi"),
         ]
         self.nav = [None] * 6
         for i, key in [
@@ -215,20 +225,31 @@ class Window(QMainWindow):
             if i in (0, 2):
                 side.addSpacing(14)
                 side.addWidget(
-                    label("   " + ("Çalışma alanı" if i == 0 else "Altyapı"), "tag")
+                    label(
+                        "   " + (tr("Çalışma alanı") if i == 0 else tr("Altyapı")),
+                        "tag",
+                    )
                 )
             b = button("  " + self.titles[i], lambda i=i: self.switch(i), "nav", key)
             b.setCheckable(True)
             side.addWidget(b)
             self.nav[i] = b
         side.addStretch()
+        side.addWidget(label(tr("Ayarlar · Dil"), "tag"))
+        self.languageCombo = Combo(list(LANGUAGES.values()))
+        self.languageCombo.setAccessibleName(tr("Dil"))
+        self.languageCombo.setCurrentIndex(list(LANGUAGES).index(self.language_code))
+        self.languageCombo.currentIndexChanged.connect(self.choose_language)
+        side.addWidget(self.languageCombo)
         credit = box(side, "credit", margin=13, gap=6)
         credit.addWidget(label("Welcome Credit", "mint"))
-        self.credit = label("Bağlanmadı", "amount")
+        self.credit = label(tr("Bağlanmadı"), "amount")
         credit.addWidget(self.credit)
         self.creditTime = label("Google Cloud", "small", True)
         credit.addWidget(self.creditTime)
-        self.creditGo = button("Bakiyeyi yenile", self.check_credit, "ghost", "refresh")
+        self.creditGo = button(
+            tr("Bakiyeyi yenile"), self.check_credit, "ghost", "refresh"
+        )
         credit.addWidget(self.creditGo)
         side.addSpacing(5)
         side.addWidget(label("   GCU   /   " + VERSION, "small"))
@@ -239,10 +260,10 @@ class Window(QMainWindow):
         header.addWidget(self.title)
         header.addStretch()
         self.link = button(
-            "Tünel kontrol ediliyor", lambda: self.switch(5), "ghost", "link"
+            tr("Tünel kontrol ediliyor"), lambda: self.switch(5), "ghost", "link"
         )
         header.addWidget(self.link)
-        self.machine = button("GPU yönetimi", lambda: self.switch(5), "", "gpu")
+        self.machine = button(tr("GPU yönetimi"), lambda: self.switch(5), "", "gpu")
         header.addWidget(self.machine)
         main = box(body, margin=26, stretch=1, gap=6)
         main.setContentsMargins(28, 17, 28, 12)
@@ -270,12 +291,96 @@ class Window(QMainWindow):
         self.probeTimer = QTimer(self)
         self.probeTimer.timeout.connect(self.check)
         self.probeTimer.start(30000)
+        self.bind_language()
         saved = root or self.pref.value("project", "")
         if saved and Path(saved).is_dir():
             self.open_project(saved)
         self.switch(0)
         self.refresh()
         self.check()
+
+    def bind_language(self):
+        # Capture only static UI properties before any user project is loaded.
+        self.language_labels = []
+        originals = {v.strip(): k.strip() for k, v in EN.items() if "\n" not in k}
+
+        def bind(widget, prop):
+            value = widget.property(prop)
+            if not isinstance(value, str) or not value.strip():
+                return
+            key = value.strip() if language() == "tr" else originals.get(value.strip())
+            if key in EN:
+                self.language_labels.append(
+                    (widget, prop, key, value[: len(value) - len(value.lstrip())])
+                )
+
+        for w in self.findChildren(QWidget):
+            if isinstance(w, (QPushButton, QLabel)) and w is not self.choose:
+                bind(w, "text")
+            if isinstance(w, (QLineEdit, QPlainTextEdit, QTextEdit)):
+                bind(w, "placeholderText")
+            if w not in (self.choose, self.pickModel):
+                bind(w, "toolTip")
+            bind(w, "accessibleName")
+        self.language_choices = []
+        for combo in self.findChildren(Combo):
+            if combo in (
+                self.languageCombo,
+                self.model,
+                self.model2,
+                self.gpu,
+                self.gpu2,
+                self.mode,
+            ):
+                continue
+            for i in range(combo.count()):
+                item = combo.itemText(i)
+                key = item if language() == "tr" else originals.get(item)
+                if key in EN:
+                    self.language_choices.append((combo, i, key))
+
+    def choose_language(self, index):
+        if index < 0 or list(LANGUAGES)[index] == self.language_code:
+            return
+        try:
+            set_language(list(LANGUAGES)[index])
+        except OSError as exc:
+            self.languageCombo.setCurrentIndex(
+                list(LANGUAGES).index(self.language_code)
+            )
+            QMessageBox.warning(self, "GCodeUltra", str(exc))
+            return
+        self.refresh()
+
+    def update_language(self, code):
+        self.language_code = code
+        self.languageCombo.setCurrentIndex(list(LANGUAGES).index(code))
+        for widget, prop, key, padding in self.language_labels:
+            widget.setProperty(prop, padding + tr(key))
+        for combo, i, key in self.language_choices:
+            combo.setItemText(i, tr(key))
+        self.titles = [nav.text().strip() for nav in self.nav]
+        self.title.setText(self.titles[self.index])
+        self.offlineMinutes.setSuffix(tr(" dk"))
+        if not self.root:
+            self.choose.setText(tr("Proje seç"))
+            self.path.setText(tr("Proje seçilmedi"))
+        self.link.setText(
+            tr("Model bağlı") if self.connected else tr("Tünel çevrimdışı")
+        )
+        self.hint.setText(
+            tr("Model hazır. Projen için bir görev yaz.")
+            if self.connected
+            else tr("Yerel tarama hazır. Ajan için GPU tünelini bağla.")
+            if self.root
+            else tr("Bir proje seç veya GPU oturumunu bağla.")
+        )
+        self.statuses = [""] * len(self.nav)
+        if self.busy:
+            self.statuses[self.owner] = tr("Çalışıyor…")
+        self.status.setText(self.statuses[self.index])
+        self.selection()
+        self.recalc()
 
     def page(self):
         w = QWidget()
@@ -304,17 +409,17 @@ class Window(QMainWindow):
         welcome = QWidget()
         welcome.setFixedHeight(108)
         center.addWidget(welcome)
-        self.greeting = label("Bugün ne geliştirelim?", "headline")
+        self.greeting = label(tr("Bugün ne geliştirelim?"), "headline")
         center.addWidget(self.greeting, 0, Qt.AlignCenter)
-        self.hint = label("Bir proje seç veya GPU oturumunu bağla.", "small")
+        self.hint = label(tr("Bir proje seç veya GPU oturumunu bağla."), "small")
         center.addWidget(self.hint, 0, Qt.AlignCenter)
         center.addSpacing(10)
         shortcuts = row(center)
         shortcuts.addStretch()
         for text, cmd, key in [
-            ("Projeyi tara", "/scan", "folder"),
-            ("Plan hazırla", "/plan ", "plan"),
-            ("Araştır", "/web ", "search"),
+            (tr("Projeyi tara"), "/scan", "folder"),
+            (tr("Plan hazırla"), "/plan ", "plan"),
+            (tr("Araştır"), "/web ", "search"),
         ]:
             shortcuts.addWidget(
                 button(text, lambda cmd=cmd: self.shortcut(cmd), "", key)
@@ -324,17 +429,19 @@ class Window(QMainWindow):
         self.out = ChatView()
         self.chatStack.addWidget(self.out)
         top = row(page)
-        self.path = label("Proje seçilmedi", "small")
+        self.path = label(tr("Proje seçilmedi"), "small")
         top.addWidget(self.path, 1)
         self.takeoverBtn = button(
-            "Görevi devral", self.takeover_task, "primary", "link"
+            tr("Görevi devral"), self.takeover_task, "primary", "link"
         )
         self.takeoverBtn.hide()
         top.addWidget(self.takeoverBtn)
         top.addWidget(
-            button("Devam et", lambda: self.run("/continue"), "ghost", "history")
+            button(tr("Devam et"), lambda: self.run("/continue"), "ghost", "history")
         )
-        top.addWidget(button("Yeni sohbet", lambda: self.run("/new"), "ghost", "plus"))
+        top.addWidget(
+            button(tr("Yeni sohbet"), lambda: self.run("/new"), "ghost", "plus")
+        )
         strip = QWidget()
         strip.setFixedHeight(36)
         page.addWidget(strip)
@@ -344,76 +451,80 @@ class Window(QMainWindow):
         self.line = Composer()
         self.line.setObjectName("composer")
         self.line.setFixedHeight(64)
-        self.line.setPlaceholderText("Görevini yaz veya / ile bir komut gir…")
+        self.line.setPlaceholderText(tr("Görevini yaz veya / ile bir komut gir…"))
         composer.addWidget(self.line)
         toolbar = row(composer, gap=6)
-        self.pickModel = button("Model seç", lambda: self.switch(2), "ghost", "cube")
+        self.pickModel = button(
+            tr("Model seç"), lambda: self.switch(2), "ghost", "cube"
+        )
         toolbar.addWidget(self.pickModel)
         toolbar.addStretch()
         self.mode = Combo(MODES)
         self.mode.setFixedWidth(127)
-        self.mode.setToolTip("Proje izinleri")
+        self.mode.setToolTip(tr("Proje izinleri"))
         self.mode.activated.connect(lambda i: self.run("/" + MODES[i].lower()))
         toolbar.addWidget(self.mode)
-        self.send = button("Gönder", self.submit, "primary", "send")
+        self.send = button(tr("Gönder"), self.submit, "primary", "send")
         toolbar.addWidget(self.send)
 
     def sessions_page(self):
         page = self.page()
         tools = row(page)
-        tools.addWidget(label("Proje geçmişi", "metric"))
+        tools.addWidget(label(tr("Proje geçmişi"), "metric"))
         tools.addStretch()
         for name, cmd in [
-            ("Listele", "/resume"),
-            ("Geçmiş", "/history"),
+            (tr("Listele"), "/resume"),
+            (tr("Geçmiş"), "/history"),
             ("Git", "/git status"),
-            ("Görevler", "/todo"),
-            ("Hafıza", "/memory"),
+            (tr("Görevler"), "/todo"),
+            (tr("Hafıza"), "/memory"),
             ("MCP", "/mcp"),
-            ("Yeni sohbet", "/new"),
+            (tr("Yeni sohbet"), "/new"),
         ]:
             tools.addWidget(button(name, lambda cmd=cmd: self.run(cmd)))
         self.history = self.output(page)
         bottom = row(page)
         self.sid = QLineEdit()
-        self.sid.setPlaceholderText("Oturum numarası veya kimliği")
+        self.sid.setPlaceholderText(tr("Oturum numarası veya kimliği"))
         self.sid.returnPressed.connect(self.resume)
         bottom.addWidget(self.sid, 1)
-        bottom.addWidget(button("Sohbeti aç", self.resume, "primary"))
+        bottom.addWidget(button(tr("Sohbeti aç"), self.resume, "primary"))
 
     def models_page(self):
         page = self.page()
         config = box(page, "card", margin=17)
-        config.addWidget(label("Başlatma profili", "metric"))
+        config.addWidget(label(tr("Başlatma profili"), "metric"))
         bar = row(config)
         self.gpu = field(
-            bar, "Ekran kartı", Combo([x[0] for x in fleet.CARDS.values()]), 2
+            bar, tr("Ekran kartı"), Combo([x[0] for x in fleet.CARDS.values()]), 2
         )
         self.gpu.setCurrentIndex(max(0, self.gpu.findText(self.pref.value("gpu", ""))))
-        self.model = field(bar, "Model ve sıkıştırma", Combo(), 4)
+        self.model = field(bar, tr("Model ve sıkıştırma"), Combo(), 4)
         tune = row(config)
         self.ctxCombo = field(
             tune,
-            "Bağlam uzunluğu",
-            Combo(["Otomatik", "4096", "8192", "16384", "32768", "65536", "131072"]),
+            tr("Bağlam uzunluğu"),
+            Combo(
+                [tr("Otomatik"), "4096", "8192", "16384", "32768", "65536", "131072"]
+            ),
             2,
         )
         self.kvCombo = field(
             tune,
-            "KV önbelleği",
-            Combo(["Otomatik", "f16", "q8_0", "q4_0", "fp8"]),
+            tr("KV önbelleği"),
+            Combo([tr("Otomatik"), "f16", "q8_0", "q4_0", "fp8"]),
             2,
         )
         self.specCombo = field(
             tune,
             "Speculative decoding",
-            Combo(["Kapalı", "N-gram taslak"]),
+            Combo([tr("Kapalı"), tr("N-gram taslak")]),
             2,
         )
         self.storageCombo = field(
             tune,
-            "Model depolama",
-            Combo(["Geçici disk", "Cloud Storage", "Persistent Disk"]),
+            tr("Model depolama"),
+            Combo([tr("Geçici disk"), "Cloud Storage", "Persistent Disk"]),
             2,
         )
         saved_storage = storage.load_state()
@@ -424,27 +535,29 @@ class Window(QMainWindow):
         self.details = label("", "mint", True)
         config.addWidget(self.details)
         self.use = button(
-            "GPU yönetimine geç", lambda: self.switch(5), "primary", "gpu"
+            tr("GPU yönetimine geç"), lambda: self.switch(5), "primary", "gpu"
         )
         hr = row(page)
         hr.addWidget(label("Hugging Face", "metric"))
         hr.addStretch()
         hr.addWidget(self.use)
         self.repo = QLineEdit()
-        self.repo.setPlaceholderText("yayıncı/model veya https://huggingface.co/…")
+        self.repo.setPlaceholderText(tr("yayıncı/model veya https://huggingface.co/…"))
         self.repo.returnPressed.connect(self.lookup)
         finder = row(page)
         finder.addWidget(self.repo, 1)
-        finder.addWidget(button("İncele", self.lookup, "", "search"))
+        finder.addWidget(button(tr("İncele"), self.lookup, "", "search"))
         self.catalog = QListWidget()
         self.catalog.setAlternatingRowColors(False)
         page.addWidget(self.catalog, 1)
         self.catalog.itemDoubleClicked.connect(lambda _: self.add_model())
         self.catalog.itemSelectionChanged.connect(self.highlight)
-        self.add = button("Seçili modeli kullan", self.add_model, "primary")
+        self.add = button(tr("Seçili modeli kullan"), self.add_model, "primary")
         self.add.setEnabled(False)
         self.catalogHint = label(
-            "GGUF (llama.cpp), EXL3 (ExLlamaV3) ve AWQ/GPTQ/Safetensors (vLLM) eklenebilir. Model yalnızca sunucuda indirilir.",
+            tr(
+                "GGUF (llama.cpp), EXL3 (ExLlamaV3) ve AWQ/GPTQ/Safetensors (vLLM) eklenebilir. Model yalnızca sunucuda indirilir."
+            ),
             "small",
             True,
         )
@@ -457,11 +570,11 @@ class Window(QMainWindow):
     def cost_page(self):
         page = self.page()
         title = row(page)
-        title.addWidget(label("Oturum planlayıcı", "metric"), 1)
-        self.syncCost = button("Son önizlemeyi al", self.load_cost, "", "refresh")
+        title.addWidget(label(tr("Oturum planlayıcı"), "metric"), 1)
+        self.syncCost = button(tr("Son önizlemeyi al"), self.load_cost, "", "refresh")
         title.addWidget(self.syncCost)
         self.costCheck = button(
-            "Canlı fiyatı getir", self.do_preview, "primary", "cloud"
+            tr("Canlı fiyatı getir"), self.do_preview, "primary", "cloud"
         )
         title.addWidget(self.costCheck)
         self.costSource = label("", "small", True)
@@ -469,7 +582,7 @@ class Window(QMainWindow):
         panel = box(page, "card", margin=20, gap=16)
         controls = row(panel)
         self.cost = []
-        for name in ("Kalan bakiye", "Korunacak tutar", "Saatlik tahmin"):
+        for name in (tr("Kalan bakiye"), tr("Korunacak tutar"), tr("Saatlik tahmin")):
             spin = QDoubleSpinBox()
             spin.setButtonSymbols(QAbstractSpinBox.NoButtons)
             spin.setRange(0, 99999999)
@@ -484,14 +597,16 @@ class Window(QMainWindow):
         panel.addWidget(self.capInfo)
         page.addWidget(
             label(
-                "Elle yapılan hesap otomatik kapatmayı değiştirmez. Başlatma için pozitif rezerv ve yeni doğrulama gerekir.",
+                tr(
+                    "Elle yapılan hesap otomatik kapatmayı değiştirmez. Başlatma için pozitif rezerv ve yeni doğrulama gerekir."
+                ),
                 "small",
                 True,
             )
         )
         self.costLog = self.output(page)
         self.costLog.setPlaceholderText(
-            "Fiyat sorgusu yapıldığında bölgelere göre tahminler burada görünür."
+            tr("Fiyat sorgusu yapıldığında bölgelere göre tahminler burada görünür.")
         )
 
     def cloud_page(self):
@@ -502,43 +617,56 @@ class Window(QMainWindow):
         page = self.page()
         connect = box(page, "card", margin=16)
         top = row(connect)
-        self.account = label("Google hesabı", "metric")
+        self.account = label(tr("Google hesabı"), "metric")
         top.addWidget(self.account, 1)
         top.addWidget(
-            button("Google ile giriş", lambda: self.run("cloud login"), "", "cloud")
+            button(tr("Google ile giriş"), lambda: self.run("cloud login"), "", "cloud")
         )
-        top.addWidget(button("Projeleri listele", lambda: self.run("cloud projects")))
+        top.addWidget(
+            button(tr("Projeleri listele"), lambda: self.run("cloud projects"))
+        )
         inputs = row(connect)
         self.project_id = field(
-            inputs, "Google Cloud projesi", QLineEdit(self.cfg.get("project", "")), 3
+            inputs,
+            tr("Google Cloud projesi"),
+            QLineEdit(self.cfg.get("project", "")),
+            3,
         )
         self.zone = field(
             inputs,
-            "Varsayılan konum",
+            tr("Varsayılan konum"),
             QLineEdit(self.cfg.get("zone", "us-central1-b")),
             2,
         )
         actions = row(connect)
         actions.addWidget(
             button(
-                "Projeyi bağla", lambda: self.setup_cloud("setup"), "primary", "link"
+                tr("Projeyi bağla"),
+                lambda: self.setup_cloud("setup"),
+                "primary",
+                "link",
             )
         )
-        actions.addWidget(button("Yeni proje", lambda: self.setup_cloud("create")))
+        actions.addWidget(button(tr("Yeni proje"), lambda: self.setup_cloud("create")))
         actions.addStretch()
         actions.addWidget(
             button(
-                "Durumu doğrula", lambda: self.run("cloud status " + self.profile()[0])
+                tr("Durumu doğrula"),
+                lambda: self.run("cloud status " + self.profile()[0]),
             )
         )
         info = row(page, style="credit", margin=14)
         self.billingText = label("", "mint", True)
         info.addWidget(self.billingText, 1)
-        info.addWidget(button("Kredi ekranını bağla", lambda: self.run("cloud credit")))
-        info.addWidget(button("Yenile", self.check_credit, "", "refresh"))
+        info.addWidget(
+            button(tr("Kredi ekranını bağla"), lambda: self.run("cloud credit"))
+        )
+        info.addWidget(button(tr("Yenile"), self.check_credit, "", "refresh"))
         self.cloud_out = self.output(page)
         self.cloud_out.setPlaceholderText(
-            "CLI hesabını ve proje bağlantısını doğrula. Kredi doğrulaması için ayrı bir Chrome profili kullanılır."
+            tr(
+                "CLI hesabını ve proje bağlantısını doğrula. Kredi doğrulaması için ayrı bir Chrome profili kullanılır."
+            )
         )
 
     def gpu_page(self):
@@ -550,51 +678,66 @@ class Window(QMainWindow):
         self.gpu2 = field(first, "GPU", Combo([x[0] for x in fleet.CARDS.values()]), 2)
         self.model2 = field(first, "Model", Combo(), 4)
         self.scope = field(
-            first, "Konum", Combo(["En ucuz bölge", "Bağlı konum", "Elle fiyat"]), 2
+            first,
+            tr("Konum"),
+            Combo([tr("En ucuz bölge"), tr("Bağlı konum"), tr("Elle fiyat")]),
+            2,
         )
         second = row(panel)
         self.minutes = field(
             second,
-            "Süre (dk)",
+            tr("Süre (dk)"),
             Combo(
-                ["Krediye göre", "15", "30", "60", "120", "240", "480", "720", "1440"]
+                [
+                    tr("Krediye göre"),
+                    "15",
+                    "30",
+                    "60",
+                    "120",
+                    "240",
+                    "480",
+                    "720",
+                    "1440",
+                ]
             ),
             3,
         )
-        self.currency = field(second, "Birim", Combo(["TRY", "USD", "EUR"]), 2)
-        self.rate = field(second, "Saatlik gider", QLineEdit(), 3)
-        self.reserve = field(second, "Rezerv", QLineEdit("2000"), 3)
+        self.currency = field(second, tr("Birim"), Combo(["TRY", "USD", "EUR"]), 2)
+        self.rate = field(second, tr("Saatlik gider"), QLineEdit(), 3)
+        self.reserve = field(second, tr("Rezerv"), QLineEdit("2000"), 3)
         saved_settings = presence.load_settings()
         self.offlineMinutes = QSpinBox()
         self.offlineMinutes.setButtonSymbols(QAbstractSpinBox.NoButtons)
         self.offlineMinutes.setRange(
             presence.MIN_OFFLINE_MINUTES, presence.MAX_OFFLINE_MINUTES
         )
-        self.offlineMinutes.setSuffix(" dk")
+        self.offlineMinutes.setSuffix(tr(" dk"))
         self.offlineMinutes.setValue(saved_settings["offline_minutes"])
         self.offlineMinutes.setToolTip(
-            "Bağlantı kesilirse sunucunun otomatik silinmeden önce bekleme süresi (1–1440 dk)."
+            tr(
+                "Bağlantı kesilirse sunucunun otomatik silinmeden önce bekleme süresi (1–1440 dk)."
+            )
         )
-        field(second, "Bağlantı (dk)", self.offlineMinutes, 2)
+        field(second, tr("Bağlantı (dk)"), self.offlineMinutes, 2)
         bottom = row(panel)
         self.policy = Combo(
             [
-                "Doğrulama yoksa 10 dk bekle",
-                "Doğrulama yoksa hemen sil",
-                "Süre tahminiyle devam et",
+                tr("Doğrulama yoksa 10 dk bekle"),
+                tr("Doğrulama yoksa hemen sil"),
+                tr("Süre tahminiyle devam et"),
             ]
         )
         self.policy.setCurrentIndex(
             ["wait", "immediate", "estimate"].index(saved_settings["policy"])
         )
         bottom.addWidget(self.policy, 1)
-        self.gpuCheck = button("Fiyat ve süre", self.do_preview, "", "wallet")
+        self.gpuCheck = button(tr("Fiyat ve süre"), self.do_preview, "", "wallet")
         bottom.addWidget(self.gpuCheck)
         self.launchBtn = button(
-            "Korumalı başlat", lambda: self.cloud_start(False), "primary"
+            tr("Korumalı başlat"), lambda: self.cloud_start(False), "primary"
         )
         bottom.addWidget(self.launchBtn)
-        self.paidBtn = button("Ücretli başlat", lambda: self.cloud_start(True))
+        self.paidBtn = button(tr("Ücretli başlat"), lambda: self.cloud_start(True))
         bottom.addWidget(self.paidBtn)
         self.minutes.currentIndexChanged.connect(self.states)
         self.currency.currentTextChanged.connect(self.reset_currency)
@@ -609,14 +752,16 @@ class Window(QMainWindow):
         page.addWidget(self.estimate)
         tools = row(page, gap=7)
         self.sessionBtn = button(
-            "Durum", lambda: self.run("cloud session"), "", "refresh"
+            tr("Durum"), lambda: self.run("cloud session"), "", "refresh"
         )
-        self.ssh = button("SSH bağlan", lambda: self.run("cloud connect"), "", "link")
-        self.stopAfterBtn = button("Görev bitince sil", self.toggle_stop_after_task)
+        self.ssh = button(
+            tr("SSH bağlan"), lambda: self.run("cloud connect"), "", "link"
+        )
+        self.stopAfterBtn = button(tr("Görev bitince sil"), self.toggle_stop_after_task)
         self.stopAfterBtn.setCheckable(True)
-        self.cancelBtn = button("Aramayı durdur", self.cancel_search)
+        self.cancelBtn = button(tr("Aramayı durdur"), self.cancel_search)
         self.stopBtn = button(
-            "VM ve diski sil", lambda: self.run("cloud stop"), "danger"
+            tr("VM ve diski sil"), lambda: self.run("cloud stop"), "danger"
         )
         for w in (
             self.sessionBtn,
@@ -628,11 +773,15 @@ class Window(QMainWindow):
             tools.addWidget(w)
         self.gpu_out = self.output(page)
         self.gpu_out.setPlaceholderText(
-            "Spot kapasitesi başlatırken belli olur. Ücretli başlatma için sabit süre seç. Pencereyi kapatmak sunucuyu silmez."
+            tr(
+                "Spot kapasitesi başlatırken belli olur. Ücretli başlatma için sabit süre seç. Pencereyi kapatmak sunucuyu silmez."
+            )
         )
         page.addWidget(
             label(
-                "Kredi koruması karttan çekimi garanti etmez. Spot fiyat tahminine %20 pay eklenir. Trafik ve vergi hariçtir.",
+                tr(
+                    "Kredi koruması karttan çekimi garanti etmez. Spot fiyat tahminine %20 pay eklenir. Trafik ve vergi hariçtir."
+                ),
                 "warn",
                 True,
             )
@@ -670,7 +819,9 @@ class Window(QMainWindow):
             item.setData(Qt.UserRole, k)
             self.catalog.addItem(item)
         self.catalogHint.setText(
-            "Hazır profiller ve kayıtlı modeller. Hugging Face bağlantısıyla yeni bir GGUF incele."
+            tr(
+                "Hazır profiller ve kayıtlı modeller. Hugging Face bağlantısıyla yeni bir GGUF incele."
+            )
         )
 
     def save_storage_mode(self, idx):
@@ -678,10 +829,14 @@ class Window(QMainWindow):
         storage.set_mode(mode)
         if mode != "ephemeral":
             self.status.setText(
-                "İlk kullanımda /storage prepare gerekli. Depo ücreti VM kapansa da sürer."
+                tr(
+                    "İlk kullanımda /storage prepare gerekli. Depo ücreti VM kapansa da sürer."
+                )
             )
         else:
-            self.status.setText("Geçici disk seçildi. Oturum sonunda modeller silinir.")
+            self.status.setText(
+                tr("Geçici disk seçildi. Oturum sonunda modeller silinir.")
+            )
         self.selection()
 
     def selection(self, *_):
@@ -697,14 +852,21 @@ class Window(QMainWindow):
         try:
             plan = fleet.plan_vram(spec_d)
             est = plan["estimate"]
-            badge = "Doğrulandı" if plan["support"] == "verified" else "Deneysel"
-            detail = (
-                f"{size}   /   {plan['ctx']:,} token   /   {plan['engine']} ({badge})   /   "
-                f"Tahmini VRAM {est['total_vram_gib']} / {plan['gpu_vram_gib']} GiB"
+            badge = (
+                tr("Doğrulandı") if plan["support"] == "verified" else tr("Deneysel")
+            )
+            detail = tr(
+                "{}   /   {} token   /   {} ({})   /   Tahmini VRAM {} / {} GiB",
+                f"{size}",
+                f"{plan['ctx']:,}",
+                f"{plan['engine']}",
+                f"{badge}",
+                f"{est['total_vram_gib']}",
+                f"{plan['gpu_vram_gib']}",
             )
             if not plan["fits"] and plan["suggestions"]:
                 alt = " · ".join(s["label"] for s in plan["suggestions"][:2])
-                detail += f"\nVRAM aşıldı — Öneriler: {alt}"
+                detail += tr("\nVRAM aşıldı — Öneriler: {}", f"{alt}")
         except Exception:
             detail = f"{size}   /   {ctx:,} token   /   " + (
                 "llama.cpp" if meta else "ExLlamaV3 + DFlash2"
@@ -745,7 +907,7 @@ class Window(QMainWindow):
             self.catalogHint.setText(str(e))
             return
         if self.run("/hub-files " + name):
-            self.catalogHint.setText("Hugging Face dosya bilgileri alınıyor…")
+            self.catalogHint.setText(tr("Hugging Face dosya bilgileri alınıyor…"))
 
     def show_hub(self):
         self.catalog.clear()
@@ -762,7 +924,9 @@ class Window(QMainWindow):
                     ok = True
                 except (ValueError, TypeError):
                     ok = False
-                note = f"Eklenebilir ({engine})" if ok else "Yalnız inceleme"
+                note = (
+                    tr("Eklenebilir ({})", f"{engine}") if ok else tr("Yalnız inceleme")
+                )
                 item = QListWidgetItem(
                     f"{note}   ·   {size / 2**30:.2f} GiB   ·   {path}"
                     if size
@@ -773,7 +937,11 @@ class Window(QMainWindow):
                 item.setToolTip(path + " · " + engine)
                 self.catalog.addItem(item)
             self.catalogHint.setText(
-                f"{len(data['files'])} seçenek · Lisans {data['license']} · GGUF, EXL3, AWQ, GPTQ ve Safetensors desteklenir."
+                tr(
+                    "{} seçenek · Lisans {} · GGUF, EXL3, AWQ, GPTQ ve Safetensors desteklenir.",
+                    f"{len(data['files'])}",
+                    f"{data['license']}",
+                )
             )
         except Exception:
             self.catalogHint.setText(self.metadata.toPlainText()[-220:])
@@ -787,7 +955,7 @@ class Window(QMainWindow):
             self.gpu_out.clear()
         manual = self.scope.currentIndex() == 2
         self.rate.setEnabled(manual)
-        self.rate.setPlaceholderText("Tutar gir" if manual else "Google Spot")
+        self.rate.setPlaceholderText(tr("Tutar gir") if manual else "Google Spot")
         if not manual:
             self.rate.clear()
         self.refresh()
@@ -814,7 +982,7 @@ class Window(QMainWindow):
         for w in (self.launchBtn, self.gpuCheck, self.costCheck):
             w.setEnabled(can)
         self.paidBtn.setEnabled(can and self.minutes.currentIndex() > 0)
-        self.paidBtn.setToolTip("Ücretli mod için sabit dakika seç.")
+        self.paidBtn.setToolTip(tr("Ücretli mod için sabit dakika seç."))
         self.cancelBtn.setEnabled(
             self.busy
             and self.command.startswith("cloud start ")
@@ -901,7 +1069,7 @@ class Window(QMainWindow):
                 d["project"],
                 d["zone"],
             ):
-                raise ValueError("Önce Google Cloud sayfasında yeni konumu bağla.")
+                raise ValueError(tr("Önce Google Cloud sayfasında yeni konumu bağla."))
             rate = ["auto", "local", None][self.scope.currentIndex()] or guard.amount(
                 self.rate.text()
             )
@@ -924,7 +1092,9 @@ class Window(QMainWindow):
     def cancel_search(self):
         guard.cancel()
         self.gpu_out.appendPlainText(
-            "Yeni denemeler duracak. Gönderilen istek sonuçlanınca oturumu kontrol et."
+            tr(
+                "Yeni denemeler duracak. Gönderilen istek sonuçlanınca oturumu kontrol et."
+            )
         )
 
     def save_safety_settings(self, *_):
@@ -944,9 +1114,9 @@ class Window(QMainWindow):
         armed = self.stopAfterBtn.isChecked()
         guard.arm_stop_after_task(armed)
         self.status.setText(
-            "Görev tamamlanınca sunucu ve geçici disk otomatik silinecek."
+            tr("Görev tamamlanınca sunucu ve geçici disk otomatik silinecek.")
             if armed
-            else "Görev sonrası otomatik silme iptal edildi."
+            else tr("Görev sonrası otomatik silme iptal edildi.")
         )
         self.refresh()
 
@@ -955,17 +1125,17 @@ class Window(QMainWindow):
 
         amount, reserve, rate = [Decimal(str(s.value())) for s in self.cost]
         self.costInfo.setText(
-            "Sıfır rezervle yalnızca hesaplama yapılabilir."
+            tr("Sıfır rezervle yalnızca hesaplama yapılabilir.")
             if not reserve
-            else "Kullanılabilir tutar   "
+            else tr("Kullanılabilir tutar   ")
             + money(max(0, amount - reserve))
             + " "
             + self.currency.currentText()
         )
         if not rate or not amount:
-            self.result.setText("Bakiye ve saatlik tutarı gir")
+            self.result.setText(tr("Bakiye ve saatlik tutarı gir"))
         elif amount <= reserve:
-            self.result.setText("Rezerv sonrası bakiye yok")
+            self.result.setText(tr("Rezerv sonrası bakiye yok"))
         else:
             self.result.setText(span((amount - reserve) * 60 / rate))
 
@@ -989,6 +1159,9 @@ class Window(QMainWindow):
         self.recalc()
 
     def refresh(self):
+        code = reload_language()
+        if code != self.language_code:
+            self.update_language(code)
         presence.touch_client(self.client_id, "desktop")
         if self.root and self.root.is_dir():
             store = Store(self.root)
@@ -1003,7 +1176,7 @@ class Window(QMainWindow):
         try:
             self.active = guard.current()
         except Exception:
-            self.active = {"name": "Kayıt okunamadı"}
+            self.active = {"name": tr("Kayıt okunamadı")}
         gpu, key = self.profile()
         if not key:
             return
@@ -1031,53 +1204,60 @@ class Window(QMainWindow):
         self.preview = p
         self.account.setText(
             self.short(
-                self.account, self.cfg.get("user", "Google ile bağlantı kur"), 315
+                self.account, self.cfg.get("user", tr("Google ile bağlantı kur")), 315
             )
         )
         self.account.setToolTip(self.cfg.get("user", ""))
         self.credit.setToolTip(
-            "Son bilinen bakiye. Başlatma sırasında canlı kontrol edilir."
+            tr("Son bilinen bakiye. Başlatma sırasında canlı kontrol edilir.")
         )
         self.credit.setText((money(b["balance"]) + " " + b["currency"]) if b else "—")
         self.creditTime.setText(
-            ("Son okuma  " + stamp(b["checked"])) if b else "Henüz okunmadı"
+            (tr("Son okuma  ") + stamp(b["checked"])) if b else tr("Henüz okunmadı")
         )
         self.billingText.setText(
             (
                 "Welcome Credit   ·   "
                 + self.credit.text()
-                + "\nBitiş   "
+                + tr("\nBitiş   ")
                 + time.strftime("%d.%m.%Y", time.gmtime(b["expires"]))
             )
             if b
-            else "Welcome Credit doğrulaması"
+            else tr("Welcome Credit doğrulaması")
         )
-        self.creditGo.setText("Bakiyeyi yenile" if self.cfg else "Hesabı bağla")
-        self.pickModel.setToolTip(self.model.currentText() + " · Sonraki oturum")
+        self.creditGo.setText(tr("Bakiyeyi yenile") if self.cfg else tr("Hesabı bağla"))
+        self.pickModel.setToolTip(self.model.currentText() + tr(" · Sonraki oturum"))
         self.machine.setText(
-            self.gpu.currentText() + "   ·   Başlat"
+            self.gpu.currentText() + tr("   ·   Başlat")
             if not self.active
-            else "GPU oturumu"
+            else tr("GPU oturumu")
         )
         desc = self.gpu.currentText() + "   /   " + self.model.currentText()
         self.sessionText.setText(
-            "Yeni Spot oturumu"
+            tr("Yeni Spot oturumu")
             if not self.active
-            else "Oturum kaydı okunamadı. Durumu kontrol et."
+            else tr("Oturum kaydı okunamadı. Durumu kontrol et.")
         )
         self.estimate.setText(
-            "Önce Google Cloud hesabını bağla."
+            tr("Önce Google Cloud hesabını bağla.")
             if not self.cfg
             else (
-                "Paylaşımlı GPU için bağlı konumda saatlik tutarı elle gir."
+                tr("Paylaşımlı GPU için bağlı konumda saatlik tutarı elle gir.")
                 if gpu in fleet.FRACTIONAL
-                else "Güncel maliyeti görmek için Fiyat ve süre seç."
+                else tr("Güncel maliyeti görmek için Fiyat ve süre seç.")
             )
         )
-        self.capInfo.setText("Otomatik süre için canlı fiyatı getir.")
+        self.capInfo.setText(tr("Otomatik süre için canlı fiyatı getir."))
         if p:
             self.estimate.setText(
-                f"Son okuma   ·   {p['location']}   ·   {money(p['rate'])} {p['currency']}/sa   ·   {span(p['cap'])}   ·   {stamp(p['checked'])}"
+                tr(
+                    "Son okuma   ·   {}   ·   {} {}/sa   ·   {}   ·   {}",
+                    f"{p['location']}",
+                    f"{money(p['rate'])}",
+                    f"{p['currency']}",
+                    f"{span(p['cap'])}",
+                    f"{stamp(p['checked'])}",
+                )
             )
             self.capInfo.setText(self.estimate.text())
         self.costSource.setText(
@@ -1088,7 +1268,9 @@ class Window(QMainWindow):
         if b and b["currency"] != self.currency.currentText():
             self.balance = {}
             self.estimate.setText(
-                "Bakiye birimi " + b["currency"] + ". GPU ekranından bu birimi seç."
+                tr("Bakiye birimi ")
+                + b["currency"]
+                + tr(". GPU ekranından bu birimi seç.")
             )
             self.capInfo.setText(self.estimate.text())
         if p and not self.active and self.scope.currentIndex() != 2:
@@ -1107,14 +1289,14 @@ class Window(QMainWindow):
                     monitor = {}
             except (OSError, KeyError, ValueError):
                 monitor = {}
-            phase = monitor.get("status", "Durum doğrulanmadı")
+            phase = monitor.get("status", tr("Durum doğrulanmadı"))
             if monitor.get("missing"):
-                phase += " · fiyat veya kredi okunamadı"
+                phase += tr(" · fiyat veya kredi okunamadı")
             if d.get("background"):
-                phase += " · arka plan"
+                phase += tr(" · arka plan")
             armed = guard.stop_after_task_armed(d)
             if armed:
-                phase += " · görev bitince sil"
+                phase += tr(" · görev bitince sil")
             self.stopAfterBtn.blockSignals(True)
             self.stopAfterBtn.setChecked(armed)
             self.stopAfterBtn.blockSignals(False)
@@ -1123,7 +1305,15 @@ class Window(QMainWindow):
             self.machine.setText(fleet.card(d)[0] + "   ·   " + span(left // 60))
             self.sessionText.setText(phase + "   /   " + actual + "   /   " + d["zone"])
             self.estimate.setText(
-                f"Kalan üst sınır  {span(left // 60)}   ·   Bağlantı {offline_m} dk   ·   Tahmini gider  {money(amount)} {d['currency']}   ·   {rate} {d['currency']}/sa"
+                tr(
+                    "Kalan üst sınır  {}   ·   Bağlantı {} dk   ·   Tahmini gider  {} {}   ·   {} {}/sa",
+                    f"{span(left // 60)}",
+                    f"{offline_m}",
+                    f"{money(amount)}",
+                    f"{d['currency']}",
+                    f"{rate}",
+                    f"{d['currency']}",
+                )
             )
             self.costSource.setText(self.sessionText.text())
             self.capInfo.setText(self.estimate.text())
@@ -1174,10 +1364,10 @@ class Window(QMainWindow):
         self.command = active_task["command"]
         self.chatStack.setCurrentIndex(1)
         self.out.appendPlainText(
-            f"G4 · Canlı görev izleniyor ({active_task['command']})"
+            tr("G4 · Canlı görev izleniyor ({})", f"{active_task['command']}")
         )
         self.takeoverBtn.setVisible(self.daemon_owner != self.client_id)
-        self.statuses[0] = "Canlı izleniyor…"
+        self.statuses[0] = tr("Canlı izleniyor…")
         if self.index == 0:
             self.status.setText(self.statuses[0])
         self.daemonTimer.start(200)
@@ -1190,14 +1380,14 @@ class Window(QMainWindow):
             return
         res = d_client.takeover(self.daemon_task_id, self.client_id)
         if not res.get("ok"):
-            self.status.setText(res.get("error", "Görev devralınamadı."))
+            self.status.setText(res.get("error", tr("Görev devralınamadı.")))
             return
         self.daemon_owner = self.client_id
         self.busy = True
         self.takeoverBtn.hide()
-        self.statuses[0] = "Çalışıyor (devralındı)…"
+        self.statuses[0] = tr("Çalışıyor (devralındı)…")
         self.status.setText(self.statuses[0])
-        self.out.appendPlainText("G4 · Görev kontrolü masaüstüne devralındı.")
+        self.out.appendPlainText(tr("G4 · Görev kontrolü masaüstüne devralındı."))
         self.states()
 
     def poll_daemon(self):
@@ -1232,14 +1422,16 @@ class Window(QMainWindow):
                 if new_owner != self.client_id:
                     self.takeoverBtn.show()
                     self.out.appendPlainText(
-                        "G4 · Görev başka bir arayüz tarafından devralındı (salt okunur izleme)."
+                        tr(
+                            "G4 · Görev başka bir arayüz tarafından devralındı (salt okunur izleme)."
+                        )
                     )
                     if self.busy:
                         self.busy = False
                         self.wave.thinking = False
                         for w in (self.choose, self.mode, self.send):
                             w.setEnabled(True)
-                        self.statuses[0] = "Başka arayüzde çalışıyor (salt okunur)"
+                        self.statuses[0] = tr("Başka arayüzde çalışıyor (salt okunur)")
                         self.status.setText(self.statuses[self.index])
                         self.states()
                 else:
@@ -1254,7 +1446,7 @@ class Window(QMainWindow):
         ):
             self.daemonTimer.stop()
             reply, ok = QInputDialog.getText(
-                self, "GCodeUltra · Onay", str(pending["message"])
+                self, tr("GCodeUltra · Onay"), str(pending["message"])
             )
             res = d_client.reply(
                 self.daemon_task_id,
@@ -1272,7 +1464,9 @@ class Window(QMainWindow):
             "cancelled",
             "interrupted",
         ):
-            code = done_code if done_code is not None else int(task.get("exit_code") or 0)
+            code = (
+                done_code if done_code is not None else int(task.get("exit_code") or 0)
+            )
             self.daemonTimer.stop()
             self.daemon_task_id = None
             self.daemon_owner = None
@@ -1280,7 +1474,9 @@ class Window(QMainWindow):
             if self.busy:
                 self.finished(code)
             else:
-                self.statuses[0] = "Tamamlandı" if code == 0 else "İşlem tamamlanamadı"
+                self.statuses[0] = (
+                    tr("Tamamlandı") if code == 0 else tr("İşlem tamamlanamadı")
+                )
                 self.status.setText(self.statuses[self.index])
                 self.refresh()
 
@@ -1296,7 +1492,7 @@ class Window(QMainWindow):
 
     def pick(self):
         folder = QFileDialog.getExistingDirectory(
-            self, "Proje klasörü seç", str(self.root or Path.home())
+            self, tr("Proje klasörü seç"), str(self.root or Path.home())
         )
         if folder:
             self.open_project(folder)
@@ -1314,7 +1510,7 @@ class Window(QMainWindow):
         self.chatStack.setCurrentIndex(0)
         self.statuses[0] = self.statuses[1] = ""
         self.status.setText(self.statuses[self.index])
-        self.hint.setText("Bir görev yaz veya projeyi yerel olarak tara.")
+        self.hint.setText(tr("Bir görev yaz veya projeyi yerel olarak tara."))
         self.refresh()
         if self.index == 1:
             self.run("/resume")
@@ -1338,19 +1534,27 @@ class Window(QMainWindow):
 
     def probed(self, *_):
         result = bytes(self.probe.readAllStandardOutput()).decode("utf8", "replace")
-        self.connected = result.partition("G4 aktif · ")[2].strip()
-        self.link.setText("Model bağlı" if self.connected else "Tünel çevrimdışı")
-        self.link.setToolTip(self.connected or "GPU yönetiminden SSH bağlantısı kur")
+        self.connected = (
+            result.replace("G4 aktif · ", "G4 active · ", 1)
+            .partition("G4 active · ")[2]
+            .strip()
+        )
+        self.link.setText(
+            tr("Model bağlı") if self.connected else tr("Tünel çevrimdışı")
+        )
+        self.link.setToolTip(
+            self.connected or tr("GPU yönetiminden SSH bağlantısı kur")
+        )
         if self.connected:
             self.pickModel.setText(self.short(self.pickModel, self.connected, 248))
-            self.hint.setText("Model hazır. Projen için bir görev yaz.")
+            self.hint.setText(tr("Model hazır. Projen için bir görev yaz."))
         elif self.root:
-            self.hint.setText("Yerel tarama hazır. Ajan için GPU tünelini bağla.")
+            self.hint.setText(tr("Yerel tarama hazır. Ajan için GPU tünelini bağla."))
         self.states()
 
     def run(self, cmd):
         if self.busy:
-            self.status.setText("Önce çalışan komutun bitmesini bekle.")
+            self.status.setText(tr("Önce çalışan komutun bitmesini bekle."))
             return False
         if not self.root and not cmd.startswith(("/model ", "/hub-files ", "cloud ")):
             self.pick()
@@ -1362,6 +1566,7 @@ class Window(QMainWindow):
             and not cmd.startswith(
                 (
                     "/scan",
+                    "/language",
                     "/help",
                     "/new",
                     "/resume",
@@ -1386,7 +1591,9 @@ class Window(QMainWindow):
             )
         ):
             self.status.setText(
-                "Model bağlı değil. Taslağın burada kalacak. GPU yönetiminden SSH bağlantısı kur."
+                tr(
+                    "Model bağlı değil. Taslağın burada kalacak. GPU yönetiminden SSH bağlantısı kur."
+                )
             )
             return False
         self.command = cmd
@@ -1422,8 +1629,8 @@ class Window(QMainWindow):
             self.target.appendPlainText("› " + cmd)
         self.draft = cmd
         self.buffer = b""
-        self.statuses[self.owner] = "Çalışıyor…"
-        self.status.setText("Çalışıyor…")
+        self.statuses[self.owner] = tr("Çalışıyor…")
+        self.status.setText(tr("Çalışıyor…"))
         for w in (self.choose, self.mode, self.send):
             w.setEnabled(False)
         self.states()
@@ -1434,6 +1641,7 @@ class Window(QMainWindow):
             and self.root is not None
             and first
             not in (
+                "/language",
                 "/scan",
                 "scan",
                 "/help",
@@ -1458,7 +1666,7 @@ class Window(QMainWindow):
                 res = d_client.submit(self.root, cmd, self.client_id)
                 if not res.get("ok"):
                     self.target.appendPlainText(
-                        "Hata: " + res.get("error", "Görev başlatılamadı.")
+                        tr("Hata: ") + res.get("error", tr("Görev başlatılamadı."))
                     )
                     self.finished(1)
                     return False
@@ -1486,7 +1694,9 @@ class Window(QMainWindow):
             self.target.appendPlainText(self.buffer.decode("utf8", "replace"))
         self.busy = False
         self.wave.thinking = False
-        self.statuses[self.owner] = "Tamamlandı" if code == 0 else "İşlem tamamlanamadı"
+        self.statuses[self.owner] = (
+            tr("Tamamlandı") if code == 0 else tr("İşlem tamamlanamadı")
+        )
         self.status.setText(self.statuses[self.index])
         for w in (self.choose, self.mode, self.send):
             w.setEnabled(True)
@@ -1550,14 +1760,16 @@ class Window(QMainWindow):
                     msg = json.loads(line[len(self.marker) :])
                 except ValueError:
                     continue
-                reply, ok = QInputDialog.getText(self, "GCodeUltra · Onay", str(msg))
+                reply, ok = QInputDialog.getText(
+                    self, tr("GCodeUltra · Onay"), str(msg)
+                )
                 self.proc.write(((reply if ok else "H") + "\n").encode("utf8"))
             else:
                 self.target.appendPlainText(line)
 
     def failure(self, error):
         if error == QProcess.FailedToStart:
-            self.target.appendPlainText("gcu çalıştırılamadı.")
+            self.target.appendPlainText(tr("gcu çalıştırılamadı."))
             self.finished(1)
 
     def closeEvent(self, event):
@@ -1568,14 +1780,18 @@ class Window(QMainWindow):
         last_window = presence.is_last_client(self.client_id)
         if has_session and last_window:
             dialog = QMessageBox(self)
-            dialog.setWindowTitle("GCodeUltra · Bulut oturumu")
+            dialog.setWindowTitle(tr("GCodeUltra · Bulut oturumu"))
             dialog.setText(
-                "Açık GPU oturumu var ve bu son GCU penceresi. Ne yapmak istersiniz?"
+                tr(
+                    "Açık GPU oturumu var ve bu son GCU penceresi. Ne yapmak istersiniz?"
+                )
             )
-            stop = dialog.addButton("Sunucuyu hemen kapat", QMessageBox.AcceptRole)
-            after = dialog.addButton("Görev bitince kapat", QMessageBox.ActionRole)
-            keep = dialog.addButton("Arka planda bırak", QMessageBox.DestructiveRole)
-            dialog.addButton("İptal", QMessageBox.RejectRole)
+            stop = dialog.addButton(tr("Sunucuyu hemen kapat"), QMessageBox.AcceptRole)
+            after = dialog.addButton(tr("Görev bitince kapat"), QMessageBox.ActionRole)
+            keep = dialog.addButton(
+                tr("Arka planda bırak"), QMessageBox.DestructiveRole
+            )
+            dialog.addButton(tr("İptal"), QMessageBox.RejectRole)
             dialog.setDefaultButton(stop)
             dialog.exec()
             clicked = dialog.clickedButton()
@@ -1585,7 +1801,9 @@ class Window(QMainWindow):
                     QMessageBox.information(
                         self,
                         "GCodeUltra",
-                        "Önce çalışan komutun bitmesini bekleyin veya 'Görev bitince kapat' seçin.",
+                        tr(
+                            "Önce çalışan komutun bitmesini bekleyin veya 'Görev bitince kapat' seçin."
+                        ),
                     )
                     return
                 self.switch(5)
@@ -1597,7 +1815,7 @@ class Window(QMainWindow):
                 if running:
                     self.close_after_task = True
                     self.status.setText(
-                        "Görev tamamlanınca sunucu silinip pencere kapatılacak."
+                        tr("Görev tamamlanınca sunucu silinip pencere kapatılacak.")
                     )
                     event.ignore()
                     return
@@ -1606,7 +1824,7 @@ class Window(QMainWindow):
                     QMessageBox.information(
                         self,
                         "GCodeUltra",
-                        "Önce çalışan komutun tamamlanmasını bekleyin.",
+                        tr("Önce çalışan komutun tamamlanmasını bekleyin."),
                     )
                     event.ignore()
                     return
@@ -1619,7 +1837,7 @@ class Window(QMainWindow):
                 return
         elif running:
             QMessageBox.information(
-                self, "GCodeUltra", "Önce çalışan komutun tamamlanmasını bekleyin."
+                self, "GCodeUltra", tr("Önce çalışan komutun tamamlanmasını bekleyin.")
             )
             event.ignore()
             return
@@ -1647,7 +1865,9 @@ def launch():
             w.show()
 
             def check_scan(code, *_):
-                ok = code == 0 and "1 dosya" in w.out.toPlainText()
+                ok = code == 0 and any(
+                    v in w.out.toPlainText() for v in ("1 dosya", "1 file")
+                )
                 QTimer.singleShot(0, lambda: app.exit(0 if ok else 1))
 
             w.proc.finished.connect(check_scan)

@@ -1,4 +1,5 @@
 """Developer productivity tools: project memory, custom commands, task board, Git, and side-by-side diff."""
+from .i18n import tr
 
 import difflib
 import json
@@ -47,7 +48,7 @@ def memory_list(root: Path) -> list[dict]:
 def memory_add(root: Path, note: str) -> dict:
     text = note.strip()
     if not text:
-        raise ValueError("Hafıza notu boş olamaz.")
+        raise ValueError(tr('Hafıza notu boş olamaz.'))
     items = memory_list(root)
     entry = {"id": uuid.uuid4().hex[:8], "text": text, "created": int(time.time())}
     items.append(entry)
@@ -90,10 +91,10 @@ def commands_list(root: Path) -> dict[str, str]:
 def commands_add(root: Path, name: str, template: str) -> str:
     clean = name.strip().lstrip("/!")
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,32}", clean):
-        raise ValueError("Komut adı 1–32 harf, rakam, tire veya alt çizgi içermeli.")
+        raise ValueError(tr('Komut adı 1–32 harf, rakam, tire veya alt çizgi içermeli.'))
     tpl = template.strip()
     if not tpl:
-        raise ValueError("Komut şablonu boş olamaz.")
+        raise ValueError(tr('Komut şablonu boş olamaz.'))
     cmds = commands_list(root)
     cmds[clean] = tpl
     _atomic_write(_commands_path(root), cmds)
@@ -114,7 +115,7 @@ def commands_expand(root: Path, name: str, args: str = "") -> str:
     clean = name.strip().lstrip("/!")
     cmds = commands_list(root)
     if clean not in cmds:
-        raise KeyError(f"Özel komut bulunamadı: {clean}")
+        raise KeyError(tr('Özel komut bulunamadı: {}', f'{clean}'))
     tpl = cmds[clean]
     if "{args}" in tpl:
         return tpl.replace("{args}", args.strip())
@@ -136,9 +137,9 @@ def board_list(root: Path) -> list[dict]:
 def board_add(root: Path, title: str, status: str = "todo") -> dict:
     clean = title.strip()
     if not clean:
-        raise ValueError("Görev başlığı boş olamaz.")
+        raise ValueError(tr('Görev başlığı boş olamaz.'))
     if status not in BOARD_STATUSES:
-        raise ValueError("Geçersiz görev durumu (todo|doing|done).")
+        raise ValueError(tr('Geçersiz görev durumu (todo|doing|done).'))
     items = board_list(root)
     entry = {
         "id": uuid.uuid4().hex[:6],
@@ -153,7 +154,7 @@ def board_add(root: Path, title: str, status: str = "todo") -> dict:
 
 def board_move(root: Path, item_id: str, status: str) -> dict:
     if status not in BOARD_STATUSES:
-        raise ValueError("Geçersiz görev durumu (todo|doing|done).")
+        raise ValueError(tr('Geçersiz görev durumu (todo|doing|done).'))
     items = board_list(root)
     for item in items:
         if item["id"] == item_id:
@@ -161,7 +162,7 @@ def board_move(root: Path, item_id: str, status: str) -> dict:
             item["updated"] = int(time.time())
             _atomic_write(_board_path(root), items)
             return item
-    raise KeyError(f"Görev bulunamadı: {item_id}")
+    raise KeyError(tr('Görev bulunamadı: {}', f'{item_id}'))
 
 
 def board_remove(root: Path, item_id: str) -> bool:
@@ -176,8 +177,8 @@ def board_remove(root: Path, item_id: str) -> bool:
 def board_format(root: Path) -> str:
     items = board_list(root)
     if not items:
-        return "Görev panosu boş. Eklemek için: /todo add Görev başlığı"
-    labels = {"todo": "Yapılacaklar", "doing": "Devam Edenler", "done": "Tamamlananlar"}
+        return tr('Görev panosu boş. Eklemek için: /todo add Görev başlığı')
+    labels = {"todo": tr('Yapılacaklar'), "doing": tr('Devam Edenler'), "done": tr('Tamamlananlar')}
     lines = []
     for st in BOARD_STATUSES:
         group = [x for x in items if x["status"] == st]
@@ -202,22 +203,22 @@ def _run_git(root: Path, *args: str) -> str:
     out = proc.stdout.decode("utf8", "replace")
     err = proc.stderr.decode("utf8", "replace")
     if proc.returncode != 0:
-        raise RuntimeError(err.strip() or f"git {' '.join(args)} başarısız.")
+        raise RuntimeError(err.strip() or tr('git {} başarısız.', f"{' '.join(args)}"))
     return out
 
 
 def git_status(root: Path) -> str:
     out = _run_git(root, "status", "--short", "--branch").strip()
-    return out or "Çalışma ağacı temiz."
+    return out or tr('Çalışma ağacı temiz.')
 
 
 def git_log(root: Path, limit: int = 10) -> str:
     n = max(1, min(50, int(limit)))
-    return _run_git(root, "log", f"-n{n}", "--oneline").strip() or "Henüz commit yok."
+    return _run_git(root, "log", f"-n{n}", "--oneline").strip() or tr('Henüz commit yok.')
 
 
 def git_branches(root: Path) -> str:
-    return _run_git(root, "branch", "--list").strip() or "Dal bulunamadı."
+    return _run_git(root, "branch", "--list").strip() or tr('Dal bulunamadı.')
 
 
 def git_diff(root: Path, rel_path: str | None = None) -> str:
@@ -227,14 +228,14 @@ def git_diff(root: Path, rel_path: str | None = None) -> str:
         out = _run_git(root, "diff", "--", rel_path)
     else:
         out = _run_git(root, "diff")
-    return out.strip() or "Değişiklik yok."
+    return out.strip() or tr('Değişiklik yok.')
 
 
 def side_by_side_diff(
     old_text: str,
     new_text: str,
-    left_label: str = "Önceki",
-    right_label: str = "Yeni",
+    left_label: str = tr('Önceki'),
+    right_label: str = tr('Yeni'),
     col_width: int = 42,
 ) -> str:
     """Format a clean two-column side-by-side diff."""

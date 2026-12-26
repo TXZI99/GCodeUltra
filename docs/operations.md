@@ -48,7 +48,7 @@ Bilgisayar kapalıyken yerel kontroller çalışmaz. VM isteğine başlangıçta
 - `/web` veya `/web ihtiyacın olan ne varsa araştır` seçili projenin dosya örneklerini, proje geçmişini ve etkin oturumun son dört konuşmasını dikkate alır. Model dosya okuyabilir ve birden fazla teknik sorgu yapabilir. Konu belirsizse açıklama isteyebilir. Bu mod dosya değiştiremez ve terminal komutu çalıştıramaz. Bulgular proje geçmişine eklenir.
 - `/web Unity Rigidbody2D çarpışma ayarlarını incele` gibi bir istekle konuyu daraltın. `/web https://...` veya `/web site:...` ile doğrudan bir kaynağa yönelin. Web için Google Chrome ve bağlı model gerekir. Normal ajan görevinde `/web` yazmanız gerekmez. Bir görev verin, örneğin “Projeyi güncel SDK sürümüne uyarla ve test et.” Ajan kendisi sorgu yapabilir. Ayrıca güncel sürüm veya doküman ihtiyacı, bağımlılık hatası, tekrarlayan başarısız komutlar ve bazı belirsizlik ifadelerinde model ek bir araştırma değerlendirmesi yapar. Yeni bir kaynak bulursa önerdiği işlemi yeniden değerlendirir. Yalnız istenen düzenlemeler proje izinlerine göre uygulanır. Otomatik arama istemiyorsanız göreve “internete çıkma” ekleyin. Bu seçenek ajanın web aracını kapatır. Terminal programlarının ağ erişimini engellemez. Plan veya görüşme modundan uygulamaya geçmek için `/agent` kullanın. Arama terimleri arama hizmetine, kaynak özetleri ve görev için okunan içerikler modele gider. Gizli bilgi süzgeçleri eksiksiz değildir. Hassas depoları ve gizli bağlantıları kullanmayın.
 
-## 1.0.0 yayın adayı
+## 1.1.0 yayın adayı
 
 Bulut senaryoları yerel benzetimlerle sınandı. Gerçek GPU, kalıcı disk ve Cloud Storage doğrulaması bekliyor.
 

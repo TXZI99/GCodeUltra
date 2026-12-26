@@ -35,7 +35,7 @@ QMainWindow,#main,QDialog,QMessageBox{background:#101419}
 QPushButton{background:#222a33;color:#e2e8ee;border:1px solid #343f49;border-radius:9px;padding:8px 13px;font-weight:500;}
 QPushButton:hover{background:#303d45;border-color:#587181}
 QPushButton:pressed{background:#23383b}
-QPushButton:focus,QComboBox:focus,QLineEdit:focus,QDoubleSpinBox:focus{border-color:#4ebbaa}
+QPushButton:focus,QComboBox:focus,QLineEdit:focus,QDoubleSpinBox:focus,QSpinBox:focus{border-color:#4ebbaa}
 #primary{background:#65e1c9;color:#092921;border:1px solid #65e1c9;font-weight:600}
 #primary:hover{background:#92eedc}
 #danger{background:#332327;color:#ffaca5;border:1px solid #573336}
@@ -45,7 +45,7 @@ QPushButton:focus,QComboBox:focus,QLineEdit:focus,QDoubleSpinBox:focus{border-co
 #ghost:hover,#nav:hover{background:#252f37;color:white}
 #nav:checked{background:#1d393b;color:#82edda;font-weight:600}
 QPushButton:disabled,#primary:disabled,#danger:disabled,QLineEdit:disabled,QComboBox:disabled{background:#1b2027;color:#798590;border-color:#283039}
-QLineEdit,QComboBox,QDoubleSpinBox,QPlainTextEdit,QTextEdit,QListWidget{background:#11171d;color:#ebf3f8;border:1px solid #32404a;border-radius:8px;padding:9px;selection-background-color:#22675d}
+QLineEdit,QComboBox,QDoubleSpinBox,QSpinBox,QPlainTextEdit,QTextEdit,QListWidget{background:#11171d;color:#ebf3f8;border:1px solid #32404a;border-radius:8px;padding:9px;selection-background-color:#22675d}
 QPlainTextEdit,QTextEdit{padding:12px;font:10.5pt 'Segoe UI'}
 #chat,#composer{border:0;background:transparent;padding:3px;font:11.5pt 'Segoe UI'}
 QComboBox{padding-right:25px}

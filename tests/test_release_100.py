@@ -20,9 +20,9 @@ SECRET_PATTERNS = [
 
 class Release100Tests(unittest.TestCase):
     def test_version_consistency(self):
-        self.assertEqual(gcu.VERSION, "1.0.0")
+        self.assertRegex(gcu.VERSION, r"^\d+\.\d+\.\d+$")
         iss = (ROOT / "packaging/windows/setup.iss").read_text(encoding="utf-8")
-        self.assertIn("AppVersion=1.0.0", iss)
+        self.assertIn(f"AppVersion={gcu.VERSION}\n", iss)
         self.assertIn("InitializeUninstall", iss)
 
     def test_required_community_and_license_docs_present(self):

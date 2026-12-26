@@ -14,6 +14,8 @@ from gcu import agent, cache, core, daemon, fleet, guard, service, storage
 
 class IntegrationFixes(unittest.TestCase):
     def setUp(self):
+        from language_fixture import use_language
+        use_language(self, 'tr')
         ctx = ExitStack()
         self.addCleanup(ctx.close)
         folder = Path(ctx.enter_context(tempfile.TemporaryDirectory()))

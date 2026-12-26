@@ -11,10 +11,10 @@
 Projeyi masaüstünde açın, görevi terminalden devralın. Modeli ve GPU’yu aynı uygulamadan yönetin.
 
 [![Windows testleri](https://github.com/TXZI99/GCodeUltra/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/TXZI99/GCodeUltra/actions/workflows/windows.yml)
-[![Sürüm](https://img.shields.io/badge/v1.0.0-%C3%B6n_s%C3%BCr%C3%BCm-45d6bf?style=flat-square)](https://github.com/TXZI99/GCodeUltra/releases/tag/v1.0.0)
+[![Sürüm](https://img.shields.io/badge/v1.1.0-%C3%B6n_s%C3%BCr%C3%BCm-45d6bf?style=flat-square)](https://github.com/TXZI99/GCodeUltra/releases/tag/v1.1.0)
 [![Lisans](https://img.shields.io/badge/Lisans-CC_BY--NC--SA_4.0-475569?style=flat-square)](LICENSE)
 
-**[Windows x64 için indir](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/GCodeUltra-Setup.exe)** · [Kurulum](#kurulum) · [Bulut bağlantısı](#bulut) · [Komutlar](#komutlar) · [Sorun giderme](#yardim)
+**[Windows x64 için indir](https://github.com/TXZI99/GCodeUltra/releases/download/v1.1.0/GCodeUltra-Setup.exe)** · [Kurulum](#kurulum) · [Bulut bağlantısı](#bulut) · [Komutlar](#komutlar) · [Sorun giderme](#yardim)
 
 ![GCodeUltra, Orbit projesinde /scan ile iki Python dosyası ve bir Markdown dosyasını yerel olarak sayıyor](docs/images/scan.gif)
 
@@ -37,9 +37,11 @@ Projeyi masaüstünde açın, görevi terminalden devralın. Modeli ve GPU’yu 
 <a id="kurulum"></a>
 ## Kurulum
 
+**1.1.0 sürümünde dil seçimi** · İlk açılış İngilizcedir. Sol menüde **Settings · Language** alanından **Türkçe** seçin. Terminalde `gcu language tr` veya `gcu language en`, açık oturumda `/language tr` veya `/language en` kullanın. Tercih tüm projelerde masaüstü ve terminal için ortaktır. Eski mesajlar ve harici araç çıktıları özgün dilinde kalır.
+
 ### 1. Windows paketini indirin
 
-[Kurulum dosyasını](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/GCodeUltra-Setup.exe) ve [SHA256SUMS.txt listesini](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/SHA256SUMS.txt) aynı klasöre kaydedin. Hazır paketi kullanmak için ayrıca Python veya Git Bash kurmanız gerekmez.
+[Kurulum dosyasını](https://github.com/TXZI99/GCodeUltra/releases/download/v1.1.0/GCodeUltra-Setup.exe) ve [SHA256SUMS.txt listesini](https://github.com/TXZI99/GCodeUltra/releases/download/v1.1.0/SHA256SUMS.txt) aynı klasöre kaydedin. Hazır paketi kullanmak için ayrıca Python veya Git Bash kurmanız gerekmez.
 
 ### 2. Dosyayı doğrulayın
 
@@ -76,7 +78,7 @@ gcu scan
 gcu
 ```
 
-İlk komut `GCodeUltra 1.0.0` yazdırır. İkinci komut yerel taramayı çalıştırır. Üçüncü komut etkileşimli oturumu açar. Burada `/help` ile komut listesini görebilirsiniz.
+İlk komutta `GCodeUltra 1.1.0` görmelisiniz. İkinci komut yerel taramayı çalıştırır. Üçüncü komut etkileşimli oturumu açar. Burada `/help` ile komut listesini görebilirsiniz.
 
 <a id="bulut"></a>
 ## Google Cloud’a bağlanma
@@ -142,6 +144,7 @@ PowerShell’de `gcu` yazarak sohbeti açın. Aşağıdaki komutları sohbet sat
 
 | Komut | İşlev |
 | --- | --- |
+| `/language tr` · `/language en` | Masaüstü ve terminal dilini birlikte değiştirir. |
 | `/manual` · `/auto` · `/handsfree` | Proje izinlerini değiştirir. Varsayılan mod Auto’dur. |
 | `/plan hedef` · `/grill-me hedef` | Plan çıkarır veya gereksinimleri sorularla netleştirir. |
 | `/agent görev` · `/go` | Bir görevi yürütür veya önceki planı uygular. |
@@ -172,6 +175,8 @@ Oturum verileri `%LOCALAPPDATA%\GCodeUltra` altında saklanır. Windows DPAPI g�
 | Spot kapasitesi bulunamıyor | Aramayı durdurmak için ayrı bir terminalde `gcu cloud cancel` çalıştırın. Ardından oturum durumuna bakın. |
 
 ## Geliştiriciler için
+
+[1.1.0 kaynak ZIP’ini indirin](https://github.com/TXZI99/GCodeUltra/releases/download/v1.1.0/GCodeUltra-source.zip) veya depoyu klonlayın.
 
 Windows x64 ve Python 3.12 ile depoyu klonladığınız klasörde çalıştırın.
 

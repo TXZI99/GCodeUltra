@@ -1,5 +1,7 @@
 """Guard only VMs created by this installation. No discovery-based deletion."""
 
+from .i18n import tr, reload_language
+
 import json, os, time, sys, uuid, subprocess as sp, urllib.request, urllib.error, ipaddress
 import re, socket, contextlib, msvcrt
 from decimal import Decimal as D
@@ -34,7 +36,7 @@ def lock():
         try:
             msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError:
-            raise RuntimeError("Başka bir bulut işlemi sürüyor.")
+            raise RuntimeError(tr("Başka bir bulut işlemi sürüyor."))
         yield
 
 
@@ -43,7 +45,7 @@ def amount(text):
         not re.fullmatch(r"[0-9]{1,8}(?:[.,][0-9]{1,2})?", text)
         or D(text.replace(",", ".")) <= 0
     ):
-        raise ValueError("Pozitif tutar girin, binlik ayırıcı kullanmayın.")
+        raise ValueError(tr("Pozitif tutar girin, binlik ayırıcı kullanmayın."))
     return D(text.replace(",", "."))
 
 
@@ -118,7 +120,6 @@ while true; do
 """
         "  if (( NOW - LAST_SEEN >= OFFLINE_SECS )); then\n"
         '    printf "G4LOG OFFLINE TIMEOUT (%sm)\\n" "$OFFLINE_MINUTES" >/dev/ttyS0 2>/dev/null || true\n'
-
         "    systemctl poweroff --no-block 2>/dev/null || poweroff -f || true\n"
         "    sleep 10\n"
         "  fi\n"
@@ -137,7 +138,7 @@ def payload(d, pub):
     n = d["name"]
     z = "zones/" + g.valid_zone(d["zone"])
     if not 1 <= d["minutes"] <= MAX:
-        raise ValueError("Süre sınırı zorunlu.")
+        raise ValueError(tr("Süre sınırı zorunlu."))
     offline_minutes = presence.validate_offline_minutes(
         d.get("offline_minutes", presence.load_settings()["offline_minutes"])
     )
@@ -268,7 +269,7 @@ class Compute:
             if e.code == 401:
                 self.until = 0
             raise RuntimeError(
-                f"Compute HTTP {e.code}. Kota, yetki ve konumu kontrol edin."
+                tr("Compute HTTP {}. Kota, yetki ve konumu kontrol edin.", f"{e.code}")
             ) from None
 
     def vm(self):
@@ -285,7 +286,7 @@ def validate_vm(d, vm):
         or (d.get("id") and vm.get("id") != d["id"])
         or not labels(d).items() <= vm.get("labels", {}).items()
     ):
-        raise RuntimeError("VM kimliği veya etiket uyuşmazlığı. İşlem durdu.")
+        raise RuntimeError(tr("VM kimliği veya etiket uyuşmazlığı. İşlem durdu."))
     disks = vm.get("disks", [])
     model_disk = d.get("model_disk")
     expected_count = 2 if model_disk else 1
@@ -295,13 +296,15 @@ def validate_vm(d, vm):
         or not disks[0].get("autoDelete")
         or not disks[0].get("source", "").endswith("/disks/" + d["name"])
     ):
-        raise RuntimeError("Disk düzeni değişmiş. Otomatik silme yapılmadı.")
+        raise RuntimeError(tr("Disk düzeni değişmiş. Otomatik silme yapılmadı."))
     if model_disk and (
         disks[1].get("boot")
         or disks[1].get("autoDelete")
         or not disks[1].get("source", "").endswith("/disks/" + model_disk)
     ):
-        raise RuntimeError("Kalıcı model diski düzeni değişmiş. Otomatik silme yapılmadı.")
+        raise RuntimeError(
+            tr("Kalıcı model diski düzeni değişmiş. Otomatik silme yapılmadı.")
+        )
 
 
 def clear(d):
@@ -355,7 +358,7 @@ def read_heartbeat(sid):
 def set_background(enabled=True):
     d = current()
     if not d:
-        raise RuntimeError("Aktif GPU oturumu yok.")
+        raise RuntimeError(tr("Aktif GPU oturumu yok."))
     d["background"] = bool(enabled)
     write(d)
     return d
@@ -367,7 +370,7 @@ def arm_stop_after_task(enabled=True):
         if not enabled:
             STOP_AFTER_TASK.unlink(missing_ok=True)
             return False
-        raise RuntimeError("Aktif GPU oturumu yok.")
+        raise RuntimeError(tr("Aktif GPU oturumu yok."))
     if enabled:
         g.save(STOP_AFTER_TASK, {"sid": d["sid"], "armed_at": int(time.time())})
         return True
@@ -405,14 +408,14 @@ def remove(d, api):
         validate_vm(d, vm)
         api.call("instances/" + d["name"], "DELETE")
     elif time.time() - d["start"] < 240:
-        raise RuntimeError("Oluşturma henüz kesinleşmedi. Kayda dokunulmadı.")
+        raise RuntimeError(tr("Oluşturma henüz kesinleşmedi. Kayda dokunulmadı."))
     for _ in range(35):
         if not api.vm() and not api.call("disks/" + d["name"]):
             clear(d)
-            print("VM ve geçici disk artık görünmüyor.", flush=True)
+            print(tr("VM ve geçici disk artık görünmüyor."), flush=True)
             return
         time.sleep(3)
-    raise RuntimeError("Silme tamamlanmadı. gcu cloud session ile kontrol edin.")
+    raise RuntimeError(tr("Silme tamamlanmadı. gcu cloud session ile kontrol edin."))
 
 
 def launch_watch(d):
@@ -447,24 +450,32 @@ def preview(args):
     args = fleet.select(d, args)
     if len(args) != 4 or not 0 <= int(args[0]) <= MAX:
         raise ValueError(
-            "cloud preview DAKİKA PARA_BİRİMİ auto|SAATLİK REZERV (0 = krediye göre)"
+            tr(
+                "cloud preview DAKİKA PARA_BİRİMİ auto|SAATLİK REZERV (0 = krediye göre)"
+            )
         )
     if current():
-        raise RuntimeError("Açık oturum için gcu cloud session kullanın.")
+        raise RuntimeError(tr("Açık oturum için gcu cloud session kullanın."))
     minutes, currency = int(args[0]), args[1].upper()
     reserve = amount(args[3])
     g.verify(d)
     cache.bind(d)
     if args[2] == "auto":
-        ranked=pricing.ranked(d,currency)
-        preferred,_=storage.prioritize_zones(ranked,d.get("model","maya"),d.get("caches",[]))
-        zone,rate=(preferred or ranked)[0]
-        print("Öncelikli konum",zone,"· Stok başlatmada belli olur. Kalıcı depolama ve aktarım hariç.")
+        ranked = pricing.ranked(d, currency)
+        preferred, _ = storage.prioritize_zones(
+            ranked, d.get("model", "maya"), d.get("caches", [])
+        )
+        zone, rate = (preferred or ranked)[0]
+        print(
+            tr("Öncelikli konum"),
+            zone,
+            tr("· Stok başlatmada belli olur. Kalıcı depolama ve aktarım hariç."),
+        )
     else:
         rate = pricing.quote(d, currency) if args[2] == "local" else amount(args[2])
     c = credits.read(d["billing"], d["project"])
     if c.currency != currency or currency not in ("TRY", "USD", "EUR"):
-        raise ValueError("Kredi para birimi farklı veya desteklenmiyor.")
+        raise ValueError(tr("Kredi para birimi farklı veya desteklenmiyor."))
     d.update(currency=currency, rate=str(rate), reserve=str(reserve))
     now = int(time.time())
     cap = ceiling(d, replace(c, eligible=True), now, holds(d, now))
@@ -488,23 +499,39 @@ def preview(args):
         snapshot,
     )
     print(
-        f"Welcome credit: {c.balance} {currency} · {minutes} dk tahmini gider {rate * minutes / 60:.2f} {currency}"
+        tr(
+            "Welcome credit: {} {} · {} dk tahmini gider {} {}",
+            f"{c.balance}",
+            f"{currency}",
+            f"{minutes}",
+            f"{rate * minutes / 60:.2f}",
+            f"{currency}",
+        )
     )
     print(
-        "Süre uygun" if 0 < minutes <= cap else "Başlatma engellenir",
-        f"· Korumalı sınır {cap // 60} sa {cap % 60} dk ({cap} dk) · Rezerv {reserve} {currency}",
+        tr("Süre uygun") if 0 < minutes <= cap else tr("Başlatma engellenir"),
+        tr(
+            "· Korumalı sınır {} sa {} dk ({} dk) · Rezerv {} {}",
+            f"{cap // 60}",
+            f"{cap % 60}",
+            f"{cap}",
+            f"{reserve}",
+            f"{currency}",
+        ),
     )
-    print("Kapsam varsayıldı. Fiyat ve kredi kapsamı doğrulanmadı. VM açılmadı.")
+    print(tr("Kapsam varsayıldı. Fiyat ve kredi kapsamı doğrulanmadı. VM açılmadı."))
 
 
 def start(ui, args):
     d = g.config()
     args = fleet.select(d, args)
     if current():
-        raise RuntimeError("Önce gcu cloud session ile mevcut kaydı kontrol edin.")
+        raise RuntimeError(tr("Önce gcu cloud session ile mevcut kaydı kontrol edin."))
     if len(args) not in (4, 5, 6):
         raise ValueError(
-            "cloud start DAKİKA PARA_BİRİMİ auto|SAATLİK REZERV [wait|immediate|estimate] [paid]"
+            tr(
+                "cloud start DAKİKA PARA_BİRİMİ auto|SAATLİK REZERV [wait|immediate|estimate] [paid]"
+            )
         )
     minutes = int(args[0])
     currency = args[1].upper()
@@ -518,12 +545,14 @@ def start(ui, args):
         or len(args) == 6
         and args[5] != "paid"
     ):
-        raise ValueError("Geçersiz koruma seçeneği.")
+        raise ValueError(tr("Geçersiz koruma seçeneği."))
     if not 0 <= minutes <= MAX or currency not in ("TRY", "USD", "EUR"):
-        raise ValueError("0–172800 dakika ve TRY/USD/EUR gerekli.")
+        raise ValueError(tr("0–172800 dakika ve TRY/USD/EUR gerekli."))
     if not minutes and len(args) == 6:
         raise ValueError(
-            "Krediye göre süre yalnız korumalı modda kullanılabilir. Ücretli kullanım için dakika seçin."
+            tr(
+                "Krediye göre süre yalnız korumalı modda kullanılabilir. Ücretli kullanım için dakika seçin."
+            )
         )
     if args[2] == "auto":
         CANCEL.unlink(missing_ok=True)
@@ -532,10 +561,10 @@ def start(ui, args):
     g.verify(d)
     cache.bind(d)
     if d.get("caches"):
-        print("Kalıcı depolama ve veri aktarımı süre hesabına dahil değildir.")
+        print(tr("Kalıcı depolama ve veri aktarımı süre hesabına dahil değildir."))
     if args[2] == "auto":
         if not all((g.SSH / f).is_file() for f in ("ssh.exe", "ssh-keygen.exe")):
-            raise RuntimeError("Windows OpenSSH Client gerekli.")
+            raise RuntimeError(tr("Windows OpenSSH Client gerekli."))
         candidates = pricing.ranked(d, currency)
         return search(
             ui, d, candidates, minutes, policy, len(args) != 6, currency, reserve
@@ -544,7 +573,9 @@ def start(ui, args):
     if d.get("gpu") in fleet.FRACTIONAL:
         g.confirm(
             ui,
-            "Paylaşımlı GPU sürücüsü için varsayılan hizmet hesabı e-posta kapsamıyla bağlanacak.",
+            tr(
+                "Paylaşımlı GPU sürücüsü için varsayılan hizmet hesabı e-posta kapsamıyla bağlanacak."
+            ),
             "VGPU",
         )
     d["auto_price"] = rate is None
@@ -565,12 +596,14 @@ def start(ui, args):
 
     if d["protected"]:
         c = credits.read(d["billing"], d["project"])
-        print("Kalan kredi", c.balance, c.currency, flush=True)
+        print(tr("Kalan kredi"), c.balance, c.currency, flush=True)
         if c.currency != currency:
-            raise RuntimeError("Kredi para birimi farklı.")
+            raise RuntimeError(tr("Kredi para birimi farklı."))
         g.confirm(
             ui,
-            "Google promosyon kapsamını kontrol edin. GPU, disk ve ağ dahil bu kullanımın uygun olduğunu teyit ediyorsanız",
+            tr(
+                "Google promosyon kapsamını kontrol edin. GPU, disk ve ağ dahil bu kullanımın uygun olduğunu teyit ediyorsanız"
+            ),
             "KAPSAM",
         )
         from dataclasses import replace
@@ -580,22 +613,33 @@ def start(ui, args):
         minutes = minutes or cap
         d["minutes"] = minutes
         if not 0 < minutes <= cap:
-            raise RuntimeError("Süre, rezerv veya bekleyen tüketim sınırı aşıldı.")
+            raise RuntimeError(tr("Süre, rezerv veya bekleyen tüketim sınırı aşıldı."))
     else:
         g.confirm(
             ui,
-            "KREDİ KORUMASI KAPALI. Bu tek oturum ücretli olarak çalışacak.",
+            tr("KREDİ KORUMASI KAPALI. Bu tek oturum ücretli olarak çalışacak."),
             "UCRETLI",
         )
     cost = rate * D(minutes) / 60
     g.confirm(
         ui,
-        f"{d['project']} · {d['zone']} · {fleet.description(d)} · {minutes // 60} sa {minutes % 60} dk · {rate} {currency}/sa · {cost:.2f} {currency} tahmin. Fiyat daha yüksek olabilir ve karttan çekim yapılabilir.",
+        tr(
+            "{} · {} · {} · {} sa {} dk · {} {}/sa · {} {} tahmin. Fiyat daha yüksek olabilir ve karttan çekim yapılabilir.",
+            f"{d['project']}",
+            f"{d['zone']}",
+            f"{fleet.description(d)}",
+            f"{minutes // 60}",
+            f"{minutes % 60}",
+            f"{rate}",
+            f"{currency}",
+            f"{cost:.2f}",
+            f"{currency}",
+        ),
         "BASLAT",
     )
     g.verify(d)
     if d["protected"] and minutes > ceiling(d, c, int(time.time()), rows):
-        raise RuntimeError("Kredi kontrolü artık güncel değil.")
+        raise RuntimeError(tr("Kredi kontrolü artık güncel değil."))
     return provision(d, rows, c if d["protected"] else None)
 
 
@@ -606,7 +650,9 @@ def cancel():
     HOME.mkdir(parents=True, exist_ok=True)
     CANCEL.touch()
     print(
-        "Arama durdurma isteği verildi. Gönderilmiş VM isteği sonuçlanırsa oturumu kontrol edin."
+        tr(
+            "Arama durdurma isteği verildi. Gönderilmiş VM isteği sonuçlanırsa oturumu kontrol edin."
+        )
     )
 
 
@@ -637,13 +683,15 @@ def wait_insert(api, op):
         op = api.call("operations/" + op["name"])
     if not op or op.get("status") != "DONE":
         raise RuntimeError(
-            "VM isteği belirsiz. Yeni VM denenmedi. gcu cloud session ile kontrol edin."
+            tr(
+                "VM isteği belirsiz. Yeni VM denenmedi. gcu cloud session ile kontrol edin."
+            )
         )
     if op.get("error"):
         codes = [x.get("code") for x in op["error"].get("errors", [])]
         if capacity(codes):
             raise CapacityError(str(codes[0]))
-        raise RuntimeError("VM kurulamadı. Arama durdu: " + str(codes[:2]))
+        raise RuntimeError(tr("VM kurulamadı. Arama durdu: ") + str(codes[:2]))
 
 
 def search(ui, d, candidates, requested, policy, protected, currency, reserve):
@@ -667,30 +715,42 @@ def search(ui, d, candidates, requested, policy, protected, currency, reserve):
             return None
         credit = credits.read(d["billing"], d["project"])
         if credit.currency != currency:
-            raise RuntimeError("Kredi para birimi farklı.")
-        print("Kalan kredi", credit.balance, currency, flush=True)
+            raise RuntimeError(tr("Kredi para birimi farklı."))
+        print(tr("Kalan kredi"), credit.balance, currency, flush=True)
         return replace(credit, eligible=True)
 
     def check():
         if CANCEL.exists():
-            raise RuntimeError("Arama durduruldu.")
+            raise RuntimeError(tr("Arama durduruldu."))
 
     check()
     c = refresh()
     if protected:
         g.confirm(
             ui,
-            "GPU, disk ve ağ için promosyon kapsamını tüm aday bölgelerde doğruladıysanız",
+            tr(
+                "GPU, disk ve ağ için promosyon kapsamını tüm aday bölgelerde doğruladıysanız"
+            ),
             "KAPSAM",
         )
     else:
-        g.confirm(ui, "Kredi koruması bu oturum için kapalı.", "UCRETLI")
+        g.confirm(ui, tr("Kredi koruması bu oturum için kapalı."), "UCRETLI")
     duration_text = (
-        f"{requested} dk" if requested else f"krediye göre, rezerv {reserve} {currency}"
+        tr("{} dk", f"{requested}")
+        if requested
+        else tr("krediye göre, rezerv {} {}", f"{reserve}", f"{currency}")
     )
     g.confirm(
         ui,
-        f"{d['project']} · {fleet.description(d)} · Tüm bölgeler, veri konumu değişir. {candidates[0][1]}–{maximum} {currency}/sa (%20 paylı) · {duration_text}. İlk başarıya veya iptale kadar tekrarlar. Gerçek gider daha yüksek olabilir, karttan çekilebilir.",
+        tr(
+            "{} · {} · Tüm bölgeler, veri konumu değişir. {}–{} {}/sa (%20 paylı) · {}. İlk başarıya veya iptale kadar tekrarlar. Gerçek gider daha yüksek olabilir, karttan çekilebilir.",
+            f"{d['project']}",
+            f"{fleet.description(d)}",
+            f"{candidates[0][1]}",
+            f"{maximum}",
+            f"{currency}",
+            f"{duration_text}",
+        ),
         "BASLAT",
     )
     g.verify(d)
@@ -699,8 +759,13 @@ def search(ui, d, candidates, requested, policy, protected, currency, reserve):
     while True:
         turn += 1
         tried = 0
-        print(f"Tur {turn} · Aramayı durdurmak için gcu cloud cancel", flush=True)
-        preferred, fallback = storage.prioritize_zones(candidates, d.get("model"),d.get("caches"))
+        print(
+            tr("Tur {} · Aramayı durdurmak için gcu cloud cancel", f"{turn}"),
+            flush=True,
+        )
+        preferred, fallback = storage.prioritize_zones(
+            candidates, d.get("model"), d.get("caches")
+        )
         if preferred:
             ordered = preferred + (fallback if fallback_approved else [])
         else:
@@ -712,7 +777,9 @@ def search(ui, d, candidates, requested, policy, protected, currency, reserve):
             if time.monotonic() - priced_at >= 300:
                 candidates = pricing.ranked(d, currency)
                 priced_at = time.monotonic()
-                preferred, fallback = storage.prioritize_zones(candidates, d.get("model"),d.get("caches"))
+                preferred, fallback = storage.prioritize_zones(
+                    candidates, d.get("model"), d.get("caches")
+                )
                 ordered = (
                     preferred + (fallback if fallback_approved else [])
                     if preferred
@@ -727,7 +794,12 @@ def search(ui, d, candidates, requested, policy, protected, currency, reserve):
                     alt_zone, alt_rate = fallback[0]
                     g.confirm(
                         ui,
-                        f"Kayıtlı modelin bulunduğu konumlarda GPU yok. Alternatif konum {alt_zone} ({alt_rate} {currency}/sa) modeli yeniden indirmeyi gerektirir.",
+                        tr(
+                            "Kayıtlı modelin bulunduğu konumlarda GPU yok. Alternatif konum {} ({} {}/sa) modeli yeniden indirmeyi gerektirir.",
+                            f"{alt_zone}",
+                            f"{alt_rate}",
+                            f"{currency}",
+                        ),
                         "BOLGE",
                     )
                     fallback_approved = True
@@ -740,7 +812,7 @@ def search(ui, d, candidates, requested, policy, protected, currency, reserve):
             visited.add(zone)
             if rate > maximum:
                 break
-            attempt = dict(d, zone=zone, rate=str(rate),fallback_ok=fallback_approved)
+            attempt = dict(d, zone=zone, rate=str(rate), fallback_ok=fallback_approved)
             now = int(time.time())
             if protected and now - c.checked_at >= 240:
                 c = refresh()
@@ -754,14 +826,25 @@ def search(ui, d, candidates, requested, policy, protected, currency, reserve):
             check()
             tried += 1
             print(
-                f"{zone} · {rate} {currency}/sa · {minutes} dk deneniyor…", flush=True
+                tr(
+                    "{} · {} {}/sa · {} dk deneniyor…",
+                    f"{zone}",
+                    f"{rate}",
+                    f"{currency}",
+                    f"{minutes}",
+                ),
+                flush=True,
             )
             if provision(attempt, rows, c, True):
                 return
         if not tried:
-            raise RuntimeError("Onaylı fiyat, kredi veya süre sınırına uyan konum yok.")
+            raise RuntimeError(
+                tr("Onaylı fiyat, kredi veya süre sınırına uyan konum yok.")
+            )
         print(
-            "Uygun konumlar dolu veya kota yetersiz. 60 saniye sonra fiyatlar yenilenecek.",
+            tr(
+                "Uygun konumlar dolu veya kota yetersiz. 60 saniye sonra fiyatlar yenilenecek."
+            ),
             flush=True,
         )
         for _ in range(60):
@@ -820,9 +903,9 @@ def provision(d, rows, c, searching=False):
     if searching and CANCEL.exists():
         key.unlink(missing_ok=True)
         key.with_suffix(".pub").unlink(missing_ok=True)
-        raise RuntimeError("Arama durduruldu.")
+        raise RuntimeError(tr("Arama durduruldu."))
     try:
-        request_body=payload(d,pub)
+        request_body = payload(d, pub)
     except Exception:
         key.unlink(missing_ok=True)
         key.with_suffix(".pub").unlink(missing_ok=True)
@@ -849,11 +932,11 @@ def provision(d, rows, c, searching=False):
             if not searching:
                 raise
             if api.vm() or api.call("disks/" + name):
-                raise RuntimeError("VM veya disk görünüyor. İkinci VM denenmedi.")
+                raise RuntimeError(tr("VM veya disk görünüyor. İkinci VM denenmedi."))
             g.save(LEDGER, [r for r in rows if r["name"] != name])
             clear(d)
             monitor = False
-            print(d["zone"], "·", error, "· sıradaki konuma geçiliyor.", flush=True)
+            print(d["zone"], "·", error, tr("· sıradaki konuma geçiliyor."), flush=True)
             return False
     finally:
         if monitor:
@@ -862,12 +945,14 @@ def provision(d, rows, c, searching=False):
             except Exception:
                 remove(d, api)
                 raise
-    print("Seçilen konum", d["zone"], "·", d["rate"], d["currency"], "/sa")
+    print(tr("Seçilen konum"), d["zone"], "·", d["rate"], d["currency"], tr("/sa"))
     print(
         name,
-        "· Bulut süre sınırı",
+        tr("· Bulut süre sınırı"),
         minutes,
-        "dk. Durum: gcu cloud session · Tünel: gcu cloud connect · Sil: gcu cloud stop",
+        tr(
+            "dk. Durum: gcu cloud session · Tünel: gcu cloud connect · Sil: gcu cloud stop"
+        ),
     )
 
     return True
@@ -881,10 +966,13 @@ def publish_pulse(api, d, vm, stamp, minutes):
     validate_vm(d, vm)
     items = [x for x in meta.get("items", []) if x["key"] != "gcu-pulse"]
     items.append(dict(key="gcu-pulse", value=f"{int(stamp)}:{minutes}"))
-    op = api.call("instances/" + d["name"] + "/setMetadata", "POST",
-                  {"fingerprint":meta["fingerprint"], "items":items})
+    op = api.call(
+        "instances/" + d["name"] + "/setMetadata",
+        "POST",
+        {"fingerprint": meta["fingerprint"], "items": items},
+    )
     if op.get("error"):
-        raise RuntimeError("VM bağlantı sinyalini kabul etmedi.")
+        raise RuntimeError(tr("VM bağlantı sinyalini kabul etmedi."))
     return True
 
 
@@ -897,6 +985,7 @@ def watch(d):
     telemetry = {}
     last_publish = 0
     while (current() or {}).get("sid") == d["sid"]:
+        reload_language()
         live_state = current() or d
         offline_minutes = presence.validate_offline_minutes(
             live_state.get(
@@ -909,9 +998,9 @@ def watch(d):
             print(
                 time.strftime("%H:%M:%S"),
                 d["name"],
-                "· kalan üst sınır",
+                tr("· kalan üst sınır"),
                 duration(d, now),
-                "sn",
+                tr("sn"),
                 flush=True,
             )
             if not duration(d, now):
@@ -934,7 +1023,7 @@ def watch(d):
                         with lock():
                             clear(d)
                         print(
-                            "Oturum bitti veya başlatılamadı.",
+                            tr("Oturum bitti veya başlatılamadı."),
                             str(
                                 (op or {})
                                 .get("error", {})
@@ -944,12 +1033,15 @@ def watch(d):
                             flush=True,
                         )
                         return
-                    raise RuntimeError("VM yok ancak disk kontrol edilmeli.")
+                    raise RuntimeError(tr("VM yok ancak disk kontrol edilmeli."))
                 time.sleep(8)
                 continue
 
             if vm.get("status") == "TERMINATED":
-                print("VM durdurulmuş görünüyor; güvenli silme başlatılıyor.", flush=True)
+                print(
+                    tr("VM durdurulmuş görünüyor; güvenli silme başlatılıyor."),
+                    flush=True,
+                )
                 deleting = True
                 continue
 
@@ -957,12 +1049,18 @@ def watch(d):
             # Background mode still requires the local credit monitor to be alive.
             seen = now if background else (hb if hb is not None else d["start"])
             disconnected = seen if now - seen >= 30 else None
-            if disconnected is None and now - last_publish >= min(60, offline_minutes * 15):
+            if disconnected is None and now - last_publish >= min(
+                60, offline_minutes * 15
+            ):
                 try:
                     if publish_pulse(api, d, vm, now, offline_minutes):
                         last_publish = now
                 except Exception as exc:
-                    print("VM bağlantı sinyali yenilenemedi:", str(exc)[:140], flush=True)
+                    print(
+                        tr("VM bağlantı sinyali yenilenemedi:"),
+                        str(exc)[:140],
+                        flush=True,
+                    )
 
             def report(**extra):
                 try:
@@ -1011,7 +1109,7 @@ def watch(d):
                         "Welcome credit:",
                         c.balance,
                         c.currency,
-                        "· tahmini süre",
+                        tr("· tahmini süre"),
                         cap,
                         flush=True,
                     )
@@ -1026,7 +1124,9 @@ def watch(d):
                         missing = now
                     next_read = now + 60
                     print(
-                        "Kredi veya fiyat okunamadı. Politika:", d["policy"], flush=True
+                        tr("Kredi veya fiyat okunamadı. Politika:"),
+                        d["policy"],
+                        flush=True,
                     )
             reason = expired_reason(
                 (time.time() - disconnected) if disconnected is not None else None,
@@ -1036,16 +1136,16 @@ def watch(d):
             )
             if reason:
                 print(
-                    "Bağlantı kesintisi süresi doldu; siliniyor."
+                    tr("Bağlantı kesintisi süresi doldu; siliniyor.")
                     if reason == "connection"
-                    else "Kredi doğrulama süresi doldu; siliniyor.",
+                    else tr("Kredi doğrulama süresi doldu; siliniyor."),
                     flush=True,
                 )
                 deleting = True
                 continue
         except Exception as e:
             now = int(time.time())
-            print("Koruma uyarısı:", str(e)[:180], flush=True)
+            print(tr("Koruma uyarısı:"), str(e)[:180], flush=True)
             if disconnected is None:
                 disconnected = now
             reason = expired_reason(
@@ -1056,26 +1156,26 @@ def watch(d):
             )
             if reason:
                 print(
-                    "Bağlantı kesintisi süresi doldu; silme deneniyor."
+                    tr("Bağlantı kesintisi süresi doldu; silme deneniyor.")
                     if reason == "connection"
-                    else "Kredi doğrulama süresi doldu; silme deneniyor.",
+                    else tr("Kredi doğrulama süresi doldu; silme deneniyor."),
                     flush=True,
                 )
                 deleting = True
             if time.time() > d["end"] + 900:
-                raise RuntimeError("Bulut kaynaklarını doğrulayın.")
+                raise RuntimeError(tr("Bulut kaynaklarını doğrulayın."))
         time.sleep(15)
 
 
 def connect(d, api):
     if not api.vm():
-        raise RuntimeError("VM henüz çalışmıyor.")
+        raise RuntimeError(tr("VM henüz çalışmıyor."))
     logs = api.call("instances/" + d["name"] + "/serialPort?port=1&start=0").get(
         "contents", ""
     )
     keys = re.findall(r"G4LOG Host ssh-ed25519 ([A-Za-z0-9+/=]+)", logs)
     if not keys or "G4LOG READY" not in logs:
-        raise RuntimeError("Model hazır değil. gcu cloud session ile kontrol edin.")
+        raise RuntimeError(tr("Model hazır değil. gcu cloud session ile kontrol edin."))
     name = d["name"]
     hosts = HOME / (name + ".hosts")
     hosts.write_text(name + " ssh-ed25519 " + keys[-1] + "\n", encoding="ascii")
@@ -1083,7 +1183,7 @@ def connect(d, api):
         api.vm()["networkInterfaces"][0]["accessConfigs"][0]["natIP"]
     )
     if not ip.is_global:
-        raise ValueError("Geçersiz adres.")
+        raise ValueError(tr("Geçersiz adres."))
     cmd = [
         str(g.SSH / "ssh.exe"),
         "-F",
@@ -1122,17 +1222,17 @@ def connect(d, api):
     )
     for _ in range(20):
         if p.poll() != None:
-            raise RuntimeError("SSH bağlantısı kurulamadı.")
+            raise RuntimeError(tr("SSH bağlantısı kurulamadı."))
         try:
             from .agent import model
 
             record_heartbeat(d["sid"])
-            print("Tünel hazır:", model())
+            print(tr("Tünel hazır:"), model())
             return
         except Exception:
             time.sleep(1)
     p.terminate()
-    raise RuntimeError("Model yanıt vermedi.")
+    raise RuntimeError(tr("Model yanıt vermedi."))
 
 
 def command(ui, action, args):
@@ -1142,7 +1242,11 @@ def command(ui, action, args):
         if not args:
             s = presence.load_settings()
             print(
-                f"Bağlantı kesintisi süresi: {s['offline_minutes']} dk · Kredi politikası: {s['policy']}"
+                tr(
+                    "Bağlantı kesintisi süresi: {} dk · Kredi politikası: {}",
+                    f"{s['offline_minutes']}",
+                    f"{s['policy']}",
+                )
             )
             return
         if len(args) == 2 and args[0] == "offline":
@@ -1151,14 +1255,21 @@ def command(ui, action, args):
             if active:
                 active["offline_minutes"] = s["offline_minutes"]
                 write(active)
-            print(f"Bağlantı kesintisi süresi {s['offline_minutes']} dk olarak kaydedildi.")
+            print(
+                tr(
+                    "Bağlantı kesintisi süresi {} dk olarak kaydedildi.",
+                    f"{s['offline_minutes']}",
+                )
+            )
             return
         if len(args) == 2 and args[0] == "policy":
             s = presence.save_settings(policy=args[1])
-            print(f"Kredi doğrulama politikası {s['policy']} olarak kaydedildi.")
+            print(
+                tr("Kredi doğrulama politikası {} olarak kaydedildi.", f"{s['policy']}")
+            )
             return
         raise ValueError(
-            "gcu cloud settings [offline DAKİKA | policy wait|immediate|estimate]"
+            tr("gcu cloud settings [offline DAKİKA | policy wait|immediate|estimate]")
         )
     if action == "watch":
         d = current()
@@ -1172,7 +1283,7 @@ def command(ui, action, args):
             return start(ui, args)
         d = current()
         if not d:
-            print("GCU oturumu yok.")
+            print(tr("GCU oturumu yok."))
             if LOG.exists():
                 print(LOG.read_text(encoding="utf8", errors="replace")[-240:])
             return
@@ -1180,27 +1291,31 @@ def command(ui, action, args):
             enabled = not args or args[0].lower() not in ("off", "0", "false", "kapat")
             set_background(enabled)
             print(
-                "Arka plan modu açık. Bağlantı kesintisi yerel silmeyi tetiklemez; kredi ve üst süre koruması sürer."
+                tr(
+                    "Arka plan modu açık. Bağlantı kesintisi yerel silmeyi tetiklemez; kredi ve üst süre koruması sürer."
+                )
                 if enabled
-                else "Arka plan modu kapatıldı."
+                else tr("Arka plan modu kapatıldı.")
             )
             return
         if action == "stop-after-task":
             enabled = not args or args[0].lower() not in ("off", "0", "false", "kapat")
             arm_stop_after_task(enabled)
             print(
-                "Görev tamamlanınca sunucu ve geçici disk otomatik silinecek."
+                tr("Görev tamamlanınca sunucu ve geçici disk otomatik silinecek.")
                 if enabled
-                else "Görev sonrası otomatik silme iptal edildi."
+                else tr("Görev sonrası otomatik silme iptal edildi.")
             )
             return
         api = Compute(d)
         if action == "stop-auto":
             if not stop_after_task_armed(d):
-                raise RuntimeError("Görev sonrası otomatik silme etkin değil.")
+                raise RuntimeError(tr("Görev sonrası otomatik silme etkin değil."))
             return remove(d, api)
         if action == "stop":
-            g.confirm(ui, "Yalnız bu VM ve geçici diski silinecek: " + d["name"], "SIL")
+            g.confirm(
+                ui, tr("Yalnız bu VM ve geçici diski silinecek: ") + d["name"], "SIL"
+            )
             return remove(d, api)
         if action == "connect":
             with socket.socket() as local:
@@ -1215,16 +1330,18 @@ def command(ui, action, args):
             "·",
             duration(d, time.time()),
             "sn ·",
-            "Korumalı" if d["protected"] else "Ücretli",
-            f"· Bağlantı süresi {offline_minutes} dk",
-            "· Arka plan" if d.get("background") else "",
-            "· Görev bitince kapat" if stop_after_task_armed(d) else "",
+            tr("Korumalı") if d["protected"] else tr("Ücretli"),
+            tr("· Bağlantı süresi {} dk", f"{offline_minutes}"),
+            tr("· Arka plan") if d.get("background") else "",
+            tr("· Görev bitince kapat") if stop_after_task_armed(d) else "",
         )
         vm = api.vm()
-        print(vm["status"] if vm else "VM henüz görünmüyor.")
+        print(vm["status"] if vm else tr("VM henüz görünmüyor."))
         if LOG.exists():
             print(LOG.read_text(encoding="utf8", errors="replace")[-350:])
             if time.time() - LOG.stat().st_mtime > 150:
                 print(
-                    "UYARI: Yerel kontrol yanıt vermiyor. Bulut süresi dolmadan kontrol edin."
+                    tr(
+                        "UYARI: Yerel kontrol yanıt vermiyor. Bulut süresi dolmadan kontrol edin."
+                    )
                 )

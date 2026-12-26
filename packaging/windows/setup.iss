@@ -1,7 +1,7 @@
 [Setup]
 AppId=GCodeUltra.LocalAlpha
 AppName=GCodeUltra
-AppVersion=1.0.0
+AppVersion=1.1.0
 DefaultDirName={localappdata}\Programs\GCodeUltra
 DefaultGroupName=GCodeUltra
 PrivilegesRequired=lowest
@@ -24,6 +24,9 @@ Name: en; MessagesFile: "compiler:Default.isl"
 [Files]
 Source: "..\..\dist\GCodeUltra\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\..\README.md"; DestDir: "{app}"
+Source: "..\..\README.tr.md"; DestDir: "{app}"
+Source: "..\..\docs\images\*"; DestDir: "{app}\docs\images"
+Source: "..\..\docs\operations.md"; DestDir: "{app}\docs"
 Source: "..\..\LICENSE"; DestDir: "{app}"
 Source: "..\..\SECURITY.md"; DestDir: "{app}"
 Source: "..\..\CONTRIBUTING.md"; DestDir: "{app}"

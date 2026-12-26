@@ -1,4 +1,5 @@
 """Shared launch catalog. Worker revalidates every selection."""
+from .i18n import tr
 
 import json, re, hashlib
 from .core import HOME
@@ -63,20 +64,20 @@ def custom(info, gpu):
         or len(info) not in (5, 6)
         or not all(isinstance(x, str) for x in info[:4])
     ):
-        raise ValueError("Geçersiz model verisi.")
+        raise ValueError(tr('Geçersiz model verisi.'))
     repo, rev, f, sha, size = info[:5]
     engine = info[5] if len(info) == 6 else "llama.cpp"
     if engine not in ("llama.cpp", "vLLM", "ExLlamaV3"):
-        raise ValueError("Desteklenmeyen çalıştırıcı.")
+        raise ValueError(tr('Desteklenmeyen çalıştırıcı.'))
     if models.support_status(gpu, engine) == "unsupported":
-        raise ValueError(f"{engine} bu GPU ({gpu}) üzerinde desteklenmiyor.")
+        raise ValueError(tr('{} bu GPU ({}) üzerinde desteklenmiyor.', f'{engine}', f'{gpu}'))
     if (
         models.repo(repo) != repo
         or not re.fullmatch(r"[a-f0-9]{40}", rev)
         or type(size) != int
         or not 0 < size <= CARDS[gpu][2] * 2**30 * 0.85
     ):
-        raise ValueError("Geçersiz depo, sürüm veya VRAM kapasitesini aşan model.")
+        raise ValueError(tr('Geçersiz depo, sürüm veya VRAM kapasitesini aşan model.'))
     if engine == "llama.cpp":
         if (
             not re.fullmatch(r"[a-f0-9]{64}", sha)
@@ -86,13 +87,13 @@ def custom(info, gpu):
             or size > CARDS[gpu][2] * 2**30 * 0.82
         ):
             raise ValueError(
-                "Tek parçalı, sağlama toplamlı ve belleğe sığan GGUF gerekli."
+                tr('Tek parçalı, sağlama toplamlı ve belleğe sığan GGUF gerekli.')
             )
         return (f[:-5], 8192, f"{size / 2**30:.1f} GiB", info)
     # ExLlamaV3 (EXL3) or vLLM (Safetensors / AWQ / GPTQ)
     fmt, detected_engine = models.detect_format(f)
     if detected_engine != engine:
-        raise ValueError("Model biçimi ile seçilen çalıştırıcı uyuşmuyor.")
+        raise ValueError(tr('Model biçimi ile seçilen çalıştırıcı uyuşmuyor.'))
     label_name = f"{repo.split('/')[-1]} · {fmt.upper()} ({engine})"
     return (label_name, 16384, f"{size / 2**30:.1f} GiB", info)
 
@@ -128,7 +129,7 @@ def select(d, args):
     if args and args[-1].startswith("profile="):
         gpu, key = args.pop()[8:].split("/", 1)
         if gpu not in CARDS or key not in library(gpu):
-            raise ValueError("Model veya GPU uyumsuz.")
+            raise ValueError(tr('Model veya GPU uyumsuz.'))
         d.update(gpu=gpu, model=key)
     if args and args[-1].startswith("tune="):
         raw = args.pop()[5:]
@@ -139,20 +140,20 @@ def select(d, args):
             if k == "ctx":
                 ctx = int(v)
                 if not 1024 <= ctx <= 131072:
-                    raise ValueError("Bağlam 1024–131072 arası olmalı.")
+                    raise ValueError(tr('Bağlam 1024–131072 arası olmalı.'))
                 d["ctx"] = ctx
             elif k == "kv":
                 if v not in ("f16", "fp16", "auto", "q8_0", "q4_0", "fp8", "k8v4"):
-                    raise ValueError("Geçersiz KV önbellek ayarı.")
+                    raise ValueError(tr('Geçersiz KV önbellek ayarı.'))
                 d["kv_cache"] = v
             elif k == "ngl":
                 ngl = int(v)
                 if not 0 <= ngl <= 99:
-                    raise ValueError("GPU katman sayısı 0–99 arası olmalı.")
+                    raise ValueError(tr('GPU katman sayısı 0–99 arası olmalı.'))
                 d["gpu_layers"] = ngl
             elif k == "spec":
                 if v not in ("none", "ngram"):
-                    raise ValueError("Geçersiz speculative decoding seçeneği.")
+                    raise ValueError(tr('Geçersiz speculative decoding seçeneği.'))
                 d["speculative"] = v
     return args
 
@@ -195,7 +196,7 @@ def recipe(d):
     engine = info[5] if len(info) == 6 else "llama.cpp"
     ctx = int(d.get("ctx") or default_ctx)
     if not 1024 <= ctx <= 131072:
-        raise ValueError("Bağlam 1024–131072 arası olmalı.")
+        raise ValueError(tr('Bağlam 1024–131072 arası olmalı.'))
     alias = "g4-qwen-" + key
     if engine == "vLLM":
         fmt, _ = models.detect_format(f)
@@ -236,7 +237,7 @@ def recipe(d):
         kv = "q8_0"
     ngl = int(d.get("gpu_layers", 99))
     if not 0 <= ngl <= 99:
-        raise ValueError("GPU katman sayısı 0–99 arası olmalı.")
+        raise ValueError(tr('GPU katman sayısı 0–99 arası olmalı.'))
     spec_flag = "--lookup-cache-dynamic /opt/g4/ngram.bin" if d.get("speculative") == "ngram" else ""
     script = (
         BOOT.replace("@URL@", url)

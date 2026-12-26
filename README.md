@@ -11,12 +11,12 @@
 Open a project on your desktop, take over a running task from the terminal, and manage your model and GPU in one place.
 
 [![Windows checks](https://github.com/TXZI99/GCodeUltra/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/TXZI99/GCodeUltra/actions/workflows/windows.yml)
-[![Release](https://img.shields.io/badge/v1.0.0-prerelease-45d6bf?style=flat-square)](https://github.com/TXZI99/GCodeUltra/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/badge/v1.1.0-prerelease-45d6bf?style=flat-square)](https://github.com/TXZI99/GCodeUltra/releases/tag/v1.1.0)
 [![License](https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-475569?style=flat-square)](LICENSE)
 
-**[Download for Windows x64](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/GCodeUltra-Setup.exe)** · [Installation](#install) · [Google Cloud](#cloud) · [Commands](#commands) · [Troubleshooting](#help)
+**[Download for Windows x64](https://github.com/TXZI99/GCodeUltra/releases/download/v1.1.0/GCodeUltra-Setup.exe)** · [Installation](#install) · [Google Cloud](#cloud) · [Commands](#commands) · [Troubleshooting](#help)
 
-![GCodeUltra scans the Orbit sample project and counts two Python files and one Markdown file](docs/images/scan.gif)
+![GCodeUltra scans the Orbit sample project and counts two Python files and one Markdown file](docs/images/en-scan.gif)
 
 <sub>Orbit sample project · Local scan · No model or cloud account required</sub>
 
@@ -26,10 +26,10 @@ Open a project on your desktop, take over a running task from the terminal, and 
 
 | Goal | First step | Requirements |
 | --- | --- | --- |
-| See what’s in a folder | Select **Projeyi tara** (Scan project) | Windows x64 |
+| See what’s in a folder | Select **Scan project** | Windows x64 |
 | Review or edit code | Outline the task with `/plan` | A connected model |
 | Continue a desktop task in the terminal | Open `gcu` in the same folder and enter `/takeover` | A running task |
-| Run a model on Google Cloud | Open **GPU yönetimi → Fiyat ve süre** (GPU management → Price and duration) | A project with billing enabled, sufficient quota and available capacity |
+| Run a model on Google Cloud | Open **GPU management → Price and time** | A project with billing enabled, sufficient quota and available capacity |
 
 > [!WARNING]
 > GCodeUltra is a free community project. **Google Cloud resources can incur charges even with credit protection enabled.** GPU provisioning, cleanup after a disconnect and persistent storage still need end-to-end testing on live infrastructure.
@@ -38,11 +38,11 @@ Open a project on your desktop, take over a running task from the terminal, and 
 <a id="kurulum"></a>
 ## Installation
 
-The desktop interface and screenshots are in Turkish. This guide includes the labels you’ll see in the app.
+**Language in 1.1.0** · English is the default. Choose **Settings · Language** in the sidebar or run `gcu language tr` for Turkish and `gcu language en` for English. Inside a session, use `/language tr` or `/language en`. The preference applies to the desktop and terminal across projects. Existing messages and third-party tool output stay in their original language.
 
 ### 1. Download the Windows installer
 
-Save [GCodeUltra-Setup.exe](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/GCodeUltra-Setup.exe) and [SHA256SUMS.txt](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/SHA256SUMS.txt) in the same folder. The installer includes the Python runtime. Git Bash is optional.
+Save [GCodeUltra-Setup.exe](https://github.com/TXZI99/GCodeUltra/releases/download/v1.1.0/GCodeUltra-Setup.exe) and [SHA256SUMS.txt](https://github.com/TXZI99/GCodeUltra/releases/download/v1.1.0/SHA256SUMS.txt) in the same folder. The installer includes the Python runtime. Git Bash is optional.
 
 ### 2. Verify the download
 
@@ -59,13 +59,13 @@ if ($listed -ne "$hash  GCodeUltra-Setup.exe") { throw "Checksum mismatch. Do no
 
 1. Once you see `SHA-256 verified.`, run `GCodeUltra-Setup.exe` and follow the setup wizard.
 2. Open **GCodeUltra** from the Windows Start menu.
-3. Select **Proje seç** (Choose project) in the upper left. Start with a small folder you trust.
-4. Select **Projeyi tara** (Scan project). You should see a file count, total size and a breakdown by extension. This scan runs locally without starting a GPU.
+3. Select **Choose project** in the upper left. Start with a small folder you trust.
+4. Select **Scan project**. You should see a file count, total size and a breakdown by extension. This scan runs locally without starting a GPU.
 
 <details>
 <summary>View the desktop workspace</summary>
 
-![Project chat with the local scan shortcut and permission selector](docs/images/workspace.png)
+![Project chat with the local scan shortcut and permission selector](docs/images/en-workspace.png)
 
 </details>
 
@@ -79,7 +79,7 @@ gcu scan
 gcu
 ```
 
-The first command prints `GCodeUltra 1.0.0`. The second runs a local scan. The third opens an interactive session. Enter `/help` to list the available commands.
+The first command should print `GCodeUltra 1.1.0`. The second runs a local scan. The third opens an interactive session. Enter `/help` to list the available commands.
 
 <a id="cloud"></a>
 <a id="bulut"></a>
@@ -89,38 +89,38 @@ Skip this section for local scans. If you already have a model tunnel, run `gcu 
 
 ### 1. Connect your account and project
 
-You’ll need Google Chrome and the Windows OpenSSH client. Open **Google Cloud → Google ile giriş** (Sign in with Google). If the Google Cloud CLI is missing, GCodeUltra asks before installing it.
+You’ll need Google Chrome and the Windows OpenSSH client. Open **Google Cloud → Sign in with Google**. If the Google Cloud CLI is missing, GCodeUltra asks before installing it.
 
-1. Select **Projeleri listele** (List projects). Check the project ID and default zone.
-2. Select **Projeyi bağla** (Connect project), then **Durumu doğrula** (Verify status). Review each request to create a project, link billing or enable APIs.
-3. To check your promotional credit, select **Kredi ekranını bağla** (Connect credit page). Sign in with the correct account in the separate Chrome profile, then select **Yenile** (Refresh). GCodeUltra reads only the *Welcome credit* entry. Check whether your chosen services qualify for that credit.
+1. Select **List projects**. Check the project ID and default zone.
+2. Select **Connect project**, then **Verify status**. Review each request to create a project, link billing or enable APIs.
+3. To check your promotional credit, select **Connect credit page**. Sign in with the correct account in the separate Chrome profile, then select **Refresh**. GCodeUltra reads only the *Welcome credit* entry. Check whether your chosen services qualify for that credit.
 
-![Google Cloud project connection and Welcome Credit verification](docs/images/cloud.png)
+![Google Cloud project connection and Welcome Credit verification](docs/images/en-cloud.png)
 
 ### 2. Choose a GPU and model
 
-In **Model kütüphanesi** (Model library), choose the GPU first, then the model. For your first session, leave the context length on **Otomatik** (Automatic) and storage on **Geçici disk** (Temporary disk). Changes apply to the next session.
+In **Model library**, choose the GPU first, then the model. For your first session, leave the context length on **Automatic** and storage on **Temporary disk**. Changes apply to the next session.
 
-![Switching between G4, L4 and A100 profiles changes the model, context length and estimated VRAM](docs/images/profiles.gif)
+![Switching between G4, L4 and A100 profiles changes the model, context length and estimated VRAM](docs/images/en-profiles.gif)
 
 If the memory estimate exceeds the GPU’s capacity, try a smaller model or a shorter context. Use `/matrix` to check runtime support and `/vram g96 q2-q4_k_m` for a sample memory estimate. The installer does not include model weights.
 
 <details>
 <summary>View the model library and Hugging Face controls</summary>
 
-![Hugging Face repository field and built-in Qwen profiles](docs/images/models.png)
+![Hugging Face repository field and built-in Qwen profiles](docs/images/en-models.png)
 
 </details>
 
 ### 3. Preview the cost
 
-In **GPU yönetimi** (GPU management), choose a location, duration, currency and credit reserve. Select **Fiyat ve süre** (Price and duration) to preview the estimate without starting a VM. Automatic pricing includes a 20% buffer. Network traffic, taxes and persistent storage can add to your bill.
+In **GPU management**, choose a location, duration, currency and credit reserve. Select **Price and time** to preview the estimate without starting a VM. Automatic pricing includes a 20% buffer. Network traffic, taxes and persistent storage can add to your bill.
 
-![GPU controls for Spot pricing, credit reserve, SSH and resource deletion](docs/images/gpu.png)
+![GPU controls for Spot pricing, credit reserve, SSH and resource deletion](docs/images/en-gpu.png)
 
 ### 4. Start a session and connect
 
-If you accept the estimated cost and processing location, select **Korumalı başlat** (Start with credit protection). Follow setup under **Durum** (Status). Once the model is ready, select **SSH bağlan** (Connect via SSH) and return to project chat. Try a read-only task first.
+If you accept the estimated cost and processing location, select **Protected start**. Follow setup under **Status**. Once the model is ready, select **Connect SSH** and return to project chat. Try a read-only task first.
 
 ```text
 /plan How do I run this project’s tests? Identify gaps in coverage and list the relevant files.
@@ -128,7 +128,7 @@ If you accept the estimated cost and processing location, select **Korumalı ba�
 
 ### 5. Check your resources when you finish
 
-**Aramayı durdur** (Stop search) stops new attempts. An outstanding request may still succeed. Check **Durum** (Status). To remove a provisioned VM and its temporary disk, select **VM ve diski sil** or run these commands in a terminal.
+**Stop search** stops new attempts. An outstanding request may still succeed. Check **Status**. To remove a provisioned VM and its temporary disk, select **Delete VM and disk** or run these commands in a terminal.
 
 ```powershell
 gcu cloud session
@@ -147,6 +147,7 @@ Run `gcu` in your project folder, then enter these commands at the chat prompt.
 
 | Command | What it does |
 | --- | --- |
+| `/language en` · `/language tr` | Switch the desktop and terminal language. |
 | `/manual` · `/auto` · `/handsfree` | Set project permissions. Auto is the default. |
 | `/plan goal` · `/grill-me goal` | Draft a plan or clarify requirements through questions. |
 | `/agent task` · `/go` | Run a task or implement the previous plan. |
@@ -178,6 +179,8 @@ Session data lives under `%LOCALAPPDATA%\GCodeUltra`. Windows DPAPI protects tas
 | No Spot capacity is available | Run `gcu cloud cancel` in another terminal, then check session status for outstanding requests. |
 
 ## Development
+
+[Download the 1.1.0 source ZIP](https://github.com/TXZI99/GCodeUltra/releases/download/v1.1.0/GCodeUltra-source.zip) or clone this repository.
 
 On Windows x64 with Python 3.12, run these commands from the cloned repository.
 

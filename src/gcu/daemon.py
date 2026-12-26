@@ -8,6 +8,7 @@ Security model:
 - Enforces single active task per project and single active owner per task.
 - Deduplicates repeated submissions by request_id.
 """
+from .i18n import tr, reload_language
 
 import json
 import os
@@ -235,6 +236,7 @@ class DaemonServer:
             ).start()
 
     def _handle_conn(self, conn: socket.socket):
+        reload_language()
         try:
             conn.settimeout(10)
             data = b""
@@ -250,7 +252,7 @@ class DaemonServer:
             if not isinstance(req, dict) or not secrets.compare_digest(
                 str(req.get("token", "")), self.token
             ):
-                resp = {"ok": False, "error": "Yetkisiz istek."}
+                resp = {"ok": False, "error": tr('Yetkisiz istek.')}
             else:
                 resp = self._dispatch(req)
             conn.sendall((json.dumps(resp, ensure_ascii=False) + "\n").encode("utf8"))
@@ -340,13 +342,13 @@ class DaemonServer:
             return self._op_cancel(req)
         if op == "list_tasks":
             return self._op_list_tasks(req)
-        return {"ok": False, "error": f"Bilinmeyen işlem: {op}"}
+        return {"ok": False, "error": tr('Bilinmeyen işlem: {}', f'{op}')}
 
     def _op_submit(self, req: dict) -> dict:
         root = Path(req["root"]).resolve(strict=True)
         command = str(req["command"]).strip()
         if not command:
-            return {"ok": False, "error": "Komut boş olamaz."}
+            return {"ok": False, "error": tr('Komut boş olamaz.')}
         client_id = str(req.get("client_id") or "anonymous")
         request_id = str(req.get("request_id") or uuid.uuid4().hex)
         project_key = core.identity(root)
@@ -365,7 +367,7 @@ class DaemonServer:
             if active_id and active_id in self._live:
                 return {
                     "ok": False,
-                    "error": "Bu projede zaten çalışan bir görev var. /attach veya /takeover kullanın.",
+                    "error": tr('Bu projede zaten çalışan bir görev var. /attach veya /takeover kullanın.'),
                     "active_task": self._task_row(active_id),
                 }
             task_id = "task-" + uuid.uuid4().hex[:12]
@@ -452,7 +454,7 @@ class DaemonServer:
                     self._emit(live.task_id, "output", {"text": line})
             exit_code = proc.wait()
         except Exception as e:
-            self._emit(live.task_id, "output", {"text": "Hata: " + str(e)})
+            self._emit(live.task_id, "output", {"text": tr('Hata: ') + str(e)})
             exit_code = 1
         finally:
             status = (
@@ -505,7 +507,7 @@ class DaemonServer:
         with self._lock:
             live = self._live.get(task_id)
             if not live:
-                return {"ok": False, "error": "Görev artık çalışmıyor."}
+                return {"ok": False, "error": tr('Görev artık çalışmıyor.')}
             previous = live.owner_client
             live.owner_client = client_id
             self._update_task(task_id, owner_client=client_id)
@@ -524,14 +526,14 @@ class DaemonServer:
         with self._lock:
             live = self._live.get(task_id)
             if not live:
-                return {"ok": False, "error": "Görev artık çalışmıyor."}
+                return {"ok": False, "error": tr('Görev artık çalışmıyor.')}
             if live.owner_client != client_id:
                 return {
                     "ok": False,
-                    "error": "Bu görevin kontrolü başka bir arayüzde. Önce devralın.",
+                    "error": tr('Bu görevin kontrolü başka bir arayüzde. Önce devralın.'),
                 }
             if live.pending_prompt_id != prompt_id:
-                return {"ok": False, "error": "Bekleyen onay isteği değişti."}
+                return {"ok": False, "error": tr('Bekleyen onay isteği değişti.')}
             live.reply_value = answer
             live.reply_event.set()
         return {"ok": True}
@@ -542,11 +544,11 @@ class DaemonServer:
         with self._lock:
             live = self._live.get(task_id)
             if not live:
-                return {"ok": False, "error": "Görev artık çalışmıyor."}
+                return {"ok": False, "error": tr('Görev artık çalışmıyor.')}
             if live.owner_client != client_id:
                 return {
                     "ok": False,
-                    "error": "Yalnız görevi yöneten arayüz iptal edebilir.",
+                    "error": tr('Yalnız görevi yöneten arayüz iptal edebilir.'),
                 }
             live.cancelled = True
             live.reply_value = "H"
@@ -603,7 +605,7 @@ class DaemonClient:
                     break
                 data += chunk
         if not data:
-            raise RuntimeError("Arka plan servisi yanıt vermedi.")
+            raise RuntimeError(tr('Arka plan servisi yanıt vermedi.'))
         return json.loads(data.split(b"\n", 1)[0].decode("utf8"))
 
     def ping(self) -> bool:
@@ -695,4 +697,4 @@ def ensure_daemon(timeout: float = 5.0) -> DaemonClient:
         if client:
             return client
         time.sleep(0.1)
-    raise RuntimeError("Ortak arka plan servisi başlatılamadı.")
+    raise RuntimeError(tr('Ortak arka plan servisi başlatılamadı.'))

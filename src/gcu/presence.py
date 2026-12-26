@@ -1,4 +1,5 @@
 """User safety settings and active UI client presence tracking."""
+from .i18n import tr
 
 import ctypes
 import json
@@ -39,15 +40,15 @@ def validate_offline_minutes(value) -> int:
     try:
         minutes = int(value)
     except (TypeError, ValueError):
-        raise ValueError("Bağlantı kesintisi süresi 1–1440 dakika arası tam sayı olmalı.") from None
+        raise ValueError(tr('Bağlantı kesintisi süresi 1–1440 dakika arası tam sayı olmalı.')) from None
     if not MIN_OFFLINE_MINUTES <= minutes <= MAX_OFFLINE_MINUTES:
-        raise ValueError("Bağlantı kesintisi süresi 1–1440 dakika arası olmalı.")
+        raise ValueError(tr('Bağlantı kesintisi süresi 1–1440 dakika arası olmalı.'))
     return minutes
 
 
 def validate_policy(value) -> str:
     if value not in VALID_POLICIES:
-        raise ValueError("Geçersiz kredi doğrulama politikası (wait|immediate|estimate).")
+        raise ValueError(tr('Geçersiz kredi doğrulama politikası (wait|immediate|estimate).'))
     return value
 
 

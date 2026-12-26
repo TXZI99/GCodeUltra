@@ -1,5 +1,7 @@
 """Per-project coordination. No cloud credentials or shell invocation."""
 
+from .i18n import tr
+
 import contextlib, hashlib, msvcrt, os, sqlite3, time
 from pathlib import Path
 from decimal import Decimal, ROUND_FLOOR
@@ -19,7 +21,7 @@ class Store:
     def __init__(self, root):
         self.root = Path(root).resolve(strict=True)
         if not self.root.is_dir():
-            raise ValueError("Proje klasörü seçin.")
+            raise ValueError(tr("Proje klasörü seçin."))
         HOME.mkdir(parents=True, exist_ok=True)
         self.key = identity(self.root)
         self.db = sqlite3.connect(HOME / "projects.db", timeout=4)
@@ -40,7 +42,7 @@ class Store:
                 msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
             except OSError:
                 raise RuntimeError(
-                    "Bu projede aktif görev var. Tamamlanınca tekrar deneyin."
+                    tr("Bu projede aktif görev var. Tamamlanınca tekrar deneyin.")
                 ) from None
             try:
                 yield
@@ -55,7 +57,7 @@ class Store:
 
     def set_mode(self, value):
         if value not in MODES:
-            raise ValueError("Bilinmeyen izin modu.")
+            raise ValueError(tr("Bilinmeyen izin modu."))
         with self.db:
             self.db.execute(
                 "UPDATE projects SET mode=?,updated=? WHERE id=?",
@@ -108,7 +110,7 @@ def protected_minutes(
 
 def expired_reason(disconnected, unverified, offline_minutes=15, policy="wait"):
     if offline_minutes <= 0 or policy not in ("wait", "immediate", "estimate"):
-        raise ValueError("Geçersiz seçenek")
+        raise ValueError(tr("Geçersiz seçenek"))
     conn_limit = offline_minutes * 60
     conn_over = (
         disconnected - conn_limit
@@ -161,7 +163,7 @@ def overview(root):
                 omitted += 1
                 continue
             count += 1
-            kinds[f.suffix.lower()[:18] or "uzantısız"] += 1
+            kinds[f.suffix.lower()[:18] or tr("uzantısız")] += 1
             if count >= 50000:
                 break
         if count >= 50000 or time.monotonic() - start > 10:
@@ -175,11 +177,21 @@ def scan(root):
     count, size, kinds, omitted, partial = overview(root)
     return "\n".join(
         [
-            f"{Path(root).name}  ·  {count} dosya  ·  {size / 1048576:.1f} MiB"
-            + ("  (kısmi)" if partial else ""),
-            "Dosya türleri",
+            tr("{}  ·  1 dosya  ·  {} MiB", Path(root).name, f"{size / 1048576:.1f}")
+            if count == 1 and not partial
+            else tr(
+                "{}  ·  {} dosya  ·  {} MiB",
+                Path(root).name,
+                count,
+                f"{size / 1048576:.1f}",
+            )
+            + (tr("  (kısmi)") if partial else ""),
+            tr("Dosya türleri"),
             *(f"  {ext:16} {n}" for ext, n in kinds.most_common(10)),
-            f"Okunamayan: {omitted}  ·  Gizli dosyalar ve derleme dizinleri hariç.",
-            "Yalnızca yerel tarama yapıldı. Model kullanılmadı.",
+            tr(
+                "Okunamayan: {}  ·  Gizli dosyalar ve derleme dizinleri hariç.",
+                f"{omitted}",
+            ),
+            tr("Yalnızca yerel tarama yapıldı. Model kullanılmadı."),
         ]
     )

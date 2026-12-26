@@ -8,6 +8,7 @@ files = [
     root / name
     for name in (
         "README.md",
+        "README.tr.md",
         "LICENSE",
         "CONTRIBUTING.md",
         "SECURITY.md",
@@ -32,6 +33,8 @@ for folder in (
             ".md",
             ".txt",
             ".ico",
+            ".png",
+            ".gif",
             ".iss",
             ".ps1",
             ".yml",

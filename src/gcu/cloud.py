@@ -1,4 +1,5 @@
 """Windows Cloud SDK onboarding and explicit, project-bound provisioning."""
+from .i18n import tr
 
 import os, re, json, subprocess as sp, tempfile, urllib.request
 from pathlib import Path
@@ -12,13 +13,13 @@ ZONE = "us-central1-b"
 
 def valid_project(value):
     if not re.fullmatch("[a-z][a-z0-9-]{4,28}[a-z0-9]", value):
-        raise ValueError("Proje kimliği 6–30 küçük harf, rakam ve tire içermeli.")
+        raise ValueError(tr('Proje kimliği 6–30 küçük harf, rakam ve tire içermeli.'))
     return value
 
 
 def valid_zone(value):
     if not re.fullmatch("[a-z]+-[a-z]+[0-9]+-[a-z]", value):
-        raise ValueError("Örnek konum: us-central1-b")
+        raise ValueError(tr('Örnek konum: us-central1-b'))
     return value
 
 
@@ -33,7 +34,7 @@ def save(path, value):
 
 def config():
     if not STATE.is_file():
-        raise RuntimeError("Önce gcu cloud setup PROJE KONUM çalıştırın.")
+        raise RuntimeError(tr('Önce gcu cloud setup PROJE KONUM çalıştırın.'))
     d = json.loads(STATE.read_text(encoding="utf8"))
     valid_project(d["project"])
     valid_zone(d["zone"])
@@ -48,12 +49,12 @@ def sdk():
         exe = Path(os.environ[key]) / "Google/Cloud SDK/google-cloud-sdk/bin/gcloud.cmd"
         if exe.is_file():
             return exe
-    raise FileNotFoundError("Google Cloud CLI bulunamadı. gcu cloud login ile kurun.")
+    raise FileNotFoundError(tr('Google Cloud CLI bulunamadı. gcu cloud login ile kurun.'))
 
 
 def gc(*args, raw=False, timeout=90):
     if any(not re.fullmatch(r"[-A-Za-z0-9_./:@=+,]+", a) for a in args):
-        raise ValueError("Geçersiz SDK bağımsız değişkeni.")
+        raise ValueError(tr('Geçersiz SDK bağımsız değişkeni.'))
     exe = sdk()
     env = {
         k: v
@@ -84,10 +85,10 @@ def gc(*args, raw=False, timeout=90):
             err,
         )
         raise RuntimeError(
-            "Google Cloud işlemi başarısız: "
+            tr('Google Cloud işlemi başarısız: ')
             + " ".join(args[:2])
             + " · "
-            + (codes[0] if codes else "Girişi ve izinleri kontrol edin.")
+            + (codes[0] if codes else tr('Girişi ve izinleri kontrol edin.'))
         )
     text = proc.stdout.decode("utf8", "replace").strip()
     return text if raw else (json.loads(text) if text else {})
@@ -100,7 +101,7 @@ def install_sdk(ui):
         pass
     confirm(
         ui,
-        "Google Cloud CLI indirilecek. Google imzası doğrulandıktan sonra Windows kurulum sihirbazı açılacak.",
+        tr('Google Cloud CLI indirilecek. Google imzası doğrulandıktan sonra Windows kurulum sihirbazı açılacak.'),
         "KUR",
     )
     with tempfile.TemporaryDirectory() as tmp:
@@ -125,14 +126,14 @@ def install_sdk(ui):
 
 
 def confirm(ui, message, word):
-    if ui.get_input(message + " Devam etmek için " + word + " yazın.") != word:
-        raise RuntimeError("İptal edildi.")
+    if ui.get_input(message + tr(' Devam etmek için ') + word + tr(' yazın.')) != word:
+        raise RuntimeError(tr('İptal edildi.'))
 
 
 def active():
     people = gc("auth", "list", "--filter=status:ACTIVE")
     if len(people) != 1:
-        raise RuntimeError("Google hesabınıza giriş yapın.")
+        raise RuntimeError(tr('Google hesabınıza giriş yapın.'))
     return people[0]["account"]
 
 
@@ -146,7 +147,7 @@ def billing(project):
 def verify(d):
     if active() != d["user"] or billing(d["project"]) != d["billing"]:
         raise RuntimeError(
-            "Kullanıcı veya fatura hesabı değişti. Kurulumu yeniden yapın."
+            tr('Kullanıcı veya fatura hesabı değişti. Kurulumu yeniden yapın.')
         )
 
 
@@ -155,7 +156,7 @@ def inspect_zone(project, zone, kind="g4-standard-48"):
     valid_zone(zone)
     machine = gc("compute", "machine-types", "describe", kind, "--zone=" + zone, flag)
     if machine.get("name") != kind:
-        raise RuntimeError("Bu konumda makine tipi doğrulanamadı.")
+        raise RuntimeError(tr('Bu konumda makine tipi doğrulanamadı.'))
     region = gc("compute", "regions", "describe", zone.rsplit("-", 1)[0], flag)
     quotas = [
         q
@@ -164,54 +165,54 @@ def inspect_zone(project, zone, kind="g4-standard-48"):
         and "6000" in q["metric"]
         and "PREEMPTIBLE" in q["metric"]
     ]
-    print(kind + " · " + zone + " · Makine tipi doğrulandı. Anlık stok garantisi yok.")
+    print(kind + " · " + zone + tr(' · Makine tipi doğrulandı. Anlık stok garantisi yok.'))
     if not quotas:
-        print("Spot GPU kotası bölge yanıtında bulunamadı. Kota doğrulanmadı.")
+        print(tr('Spot GPU kotası bölge yanıtında bulunamadı. Kota doğrulanmadı.'))
     for q in quotas:
         print(q["metric"], q["usage"], "/", q["limit"])
         if q["limit"] - q["usage"] < 1:
-            raise RuntimeError("Spot GPU kotası yetersiz.")
+            raise RuntimeError(tr('Spot GPU kotası yetersiz.'))
     if not all((SSH / f).is_file() for f in ("ssh.exe", "ssh-keygen.exe")):
-        raise RuntimeError("Windows OpenSSH Client gerekli.")
+        raise RuntimeError(tr('Windows OpenSSH Client gerekli.'))
 
 
 def setup(ui, project, zone, create=False, kind="g4-standard-48"):
     valid_zone(zone)
     valid_project(project)
     user = active()
-    print("Etkin hesap:", user, "· Proje:", project)
+    print(tr('Etkin hesap:'), user, tr("· Proje:"), project)
     if create:
-        confirm(ui, "Yeni proje oluşturulacak: " + project, "OLUSTUR")
+        confirm(ui, tr('Yeni proje oluşturulacak: ') + project, "OLUSTUR")
         gc("projects", "create", project, timeout=180)
     detail = gc("projects", "describe", project)
     if (
         detail.get("projectId") != project
         or detail.get("lifecycleState", detail.get("state")) != "ACTIVE"
     ):
-        raise RuntimeError("Proje etkin değil.")
+        raise RuntimeError(tr('Proje etkin değil.'))
     bill = billing(project)
     if not bill:
         available = [r for r in gc("billing", "accounts", "list") if r.get("open")]
         if not available:
             raise RuntimeError(
-                "Açık fatura hesabı bulunamadı. Google Cloud Console üzerinden hesap doğrulaması gerekli."
+                tr('Açık fatura hesabı bulunamadı. Google Cloud Console üzerinden hesap doğrulaması gerekli.')
             )
         for i, r in enumerate(available, 1):
             print(i, r["displayName"], r["name"])
-        n = ui.get_input("Fatura hesabının sıra numarası")
+        n = ui.get_input(tr('Fatura hesabının sıra numarası'))
         if not n.isdigit() or not 1 <= int(n) <= len(available):
-            raise ValueError("Geçersiz seçim.")
+            raise ValueError(tr('Geçersiz seçim.'))
         bill = credits.account(
             available[int(n) - 1]["name"].removeprefix("billingAccounts/")
         )
         confirm(
             ui,
-            f"{project} projesi {bill} hesabına bağlanacak. Mevcut kaynaklar ücret oluşturabilir.",
+            tr('{} projesi {} hesabına bağlanacak. Mevcut kaynaklar ücret oluşturabilir.', f'{project}', f'{bill}'),
             "BAGLA",
         )
         gc("billing", "projects", "link", project, "--billing-account=" + bill)
         if billing(project) != bill:
-            raise RuntimeError("Fatura bağlantısı doğrulanamadı.")
+            raise RuntimeError(tr('Fatura bağlantısı doğrulanamadı.'))
     flag = "--project=" + project
 
     def enabled():
@@ -222,16 +223,16 @@ def setup(ui, project, zone, create=False, kind="g4-standard-48"):
         )
 
     if not enabled():
-        confirm(ui, "Compute Engine API etkinleştirilecek: " + project, "ETKINLESTIR")
+        confirm(ui, tr('Compute Engine API etkinleştirilecek: ') + project, "ETKINLESTIR")
         gc("services", "enable", "compute.googleapis.com", flag, timeout=240)
         if not enabled():
-            raise RuntimeError("API henüz etkin görünmüyor. Kurulumu tekrar deneyin.")
+            raise RuntimeError(tr('API henüz etkin görünmüyor. Kurulumu tekrar deneyin.'))
     inspect_zone(project, zone, kind)
     d = dict(user=user, project=project, billing=bill, zone=zone)
     verify(d)
     save(STATE, d)
     print(
-        "Proje, fatura ve API doğrulandı. Kaynak açılmadı. Sonraki adım: gcu cloud credit"
+        tr('Proje, fatura ve API doğrulandı. Kaynak açılmadı. Sonraki adım: gcu cloud credit')
     )
     return d
 
@@ -241,11 +242,11 @@ def command(ui, task):
     action = args.pop(0) if args else "status"
     if action == "login":
         install_sdk(ui)
-        print("Tarayıcıda Google girişini tamamlayın.", flush=True)
+        print(tr('Tarayıcıda Google girişini tamamlayın.'), flush=True)
         gc("auth", "login", raw=True, timeout=360)
         action = "projects"
     if action == "projects":
-        print("Google hesabı:", active())
+        print(tr('Google hesabı:'), active())
         for r in gc("projects", "list"):
             print(r["projectId"], r.get("name", ""))
         return
@@ -258,7 +259,7 @@ def command(ui, task):
         kind = CARDS[args.pop()][1]
     if action in ("setup", "create"):
         if not 1 <= len(args) <= 2:
-            raise ValueError("gcu cloud setup PROJE us-central1-b")
+            raise ValueError(tr('gcu cloud setup PROJE us-central1-b'))
         return setup(
             ui, args[0], args[1] if len(args) > 1 else ZONE, action == "create", kind
         )
@@ -283,7 +284,7 @@ def command(ui, task):
     verify(d)
     if action in ("credit", "check"):
         print(
-            "Yalnız Welcome credit okunacak. Gerekirse ayrı Chrome penceresinde oturum açın.",
+            tr('Yalnız Welcome credit okunacak. Gerekirse ayrı Chrome penceresinde oturum açın.'),
             flush=True,
         )
         from . import guard
@@ -291,14 +292,14 @@ def command(ui, task):
         with guard.lock():
             if guard.current():
                 raise RuntimeError(
-                    "İzleme açıkken son kontrol için gcu cloud session kullanın."
+                    tr('İzleme açıkken son kontrol için gcu cloud session kullanın.')
                 )
             c = credits.read(d["billing"], d["project"], interactive=action == "credit")
         print(
             "Welcome credit:",
             c.balance,
             c.currency,
-            "· Kapsam ve ücret riski ayrıca değerlendirilmelidir.",
+            tr('· Kapsam ve ücret riski ayrıca değerlendirilmelidir.'),
         )
     elif action == "status":
         inspect_zone(d["project"], d["zone"], kind)

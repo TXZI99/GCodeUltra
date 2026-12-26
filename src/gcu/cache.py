@@ -1,4 +1,5 @@
 """Opt-in reusable model storage. No credentials are copied to the guest."""
+from .i18n import tr
 
 import math
 import re
@@ -14,7 +15,7 @@ from . import cloud, storage, fleet
 def check_disk(api, entry):
     name = entry["resource_name"]
     if not re.fullmatch(r"gcu-cache-[0-9a-f]{16}", name):
-        raise ValueError("Tanımsız disk.")
+        raise ValueError(tr('Tanımsız disk.'))
     disk = api.call("disks/" + name)
     if disk is not None and (
         disk.get("name") != name
@@ -22,7 +23,7 @@ def check_disk(api, entry):
         or disk.get("labels", {}).get("gcu-cache") != entry["uid"]
         or (entry.get("disk_id") and str(disk.get("id")) != entry["disk_id"])
     ):
-        raise RuntimeError("Disk kimliği uyuşmuyor veya disk kullanımda.")
+        raise RuntimeError(tr('Disk kimliği uyuşmuyor veya disk kullanımda.'))
     return disk
 
 
@@ -32,7 +33,7 @@ def object_info(d, entry, generation=None):
     if not re.fullmatch("[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", bucket) or not re.fullmatch(
         "[a-f0-9]{32}", uid
     ):
-        raise ValueError("Geçersiz depolama yolu.")
+        raise ValueError(tr('Geçersiz depolama yolu.'))
     url = f"https://storage.googleapis.com/storage/v1/b/{bucket}/o/gcu-{uid}.gguf"
     if generation:
         url += "?ifGenerationMatch=" + str(int(generation))
@@ -62,11 +63,11 @@ def prepare(ui, args):
     d = cloud.config()
     cloud.verify(d)
     if guard.current():
-        raise RuntimeError("Önce aktif oturumu kapatın.")
+        raise RuntimeError(tr('Önce aktif oturumu kapatın.'))
     d.update(gpu=gpu, model=model)
     engine, size, _, _ = fleet.model_engine_and_size(d)
     if engine not in ("maya", "llama.cpp") or (mode == "gcs" and engine != "llama.cpp"):
-        raise ValueError("PD için Maya veya GGUF, GCS için tek GGUF seçin.")
+        raise ValueError(tr('PD için Maya veya GGUF, GCS için tek GGUF seçin.'))
     uid = uuid.uuid4().hex
     entry = dict(
         project=d["project"],
@@ -93,13 +94,13 @@ def prepare(ui, args):
             r"[a-z0-9-]+@" + re.escape(d["project"]) + r"\.iam\.gserviceaccount\.com",
             args[4],
         ):
-            raise ValueError("Aynı projeden bir imzalayıcı ve geçerli kova gerekli.")
+            raise ValueError(tr('Aynı projeden bir imzalayıcı ve geçerli kova gerekli.'))
         bucket = cloud.gc("storage", "buckets", "describe", "gs://" + where, "--raw")
         project = cloud.gc("projects", "describe", d["project"])
         if not project.get("projectNumber") or str(bucket.get("projectNumber")) != str(
             project["projectNumber"]
         ):
-            raise ValueError("Kovanın proje kimliği doğrulanamadı.")
+            raise ValueError(tr('Kovanın proje kimliği doğrulanamadı.'))
         entry.update(
             location=bucket["location"].lower(),
             bucket=where,
@@ -108,7 +109,7 @@ def prepare(ui, args):
             size_gib=round(size / 2**30, 3),
         )
     else:
-        raise ValueError("Geçersiz depo seçimi.")
+        raise ValueError(tr('Geçersiz depo seçimi.'))
     state = storage.load_state()
     if any(
         e.get("project") == d["project"]
@@ -117,15 +118,15 @@ def prepare(ui, args):
         and e["mode"] == mode
         for e in state["models"]
     ):
-        raise ValueError("Bu konumda zaten bir kayıt var.")
+        raise ValueError(tr('Bu konumda zaten bir kayıt var.'))
     estimate = storage.monthly_cost_usd(entry)
     if storage.budget_status(state)["total_monthly_usd"] + estimate > Decimal(
         state["monthly_budget_usd"]
     ):
-        raise ValueError("Tahmini depo bütçesi aşılıyor. /storage budget USD")
+        raise ValueError(tr('Tahmini depo bütçesi aşılıyor. /storage budget USD'))
     cloud.confirm(
         ui,
-        f"{d['project']} {where} {model} {entry['size_gib']} GiB. Yaklaşık {estimate} USD/ay, aktarım hariç. Depolama ücreti VM silinse de sürer. Disk şimdi, nesne ilk kullanımda oluşturulur.",
+        tr('{} {} {} {} GiB. Yaklaşık {} USD/ay, aktarım hariç. Depolama ücreti VM silinse de sürer. Disk şimdi, nesne ilk kullanımda oluşturulur.', f"{d['project']}", f'{where}', f'{model}', f"{entry['size_gib']}", f'{estimate}'),
         "DEPO",
     )
     entry["id"] = mode + ":" + uid
@@ -148,7 +149,7 @@ def prepare(ui, args):
         guard.wait_insert(api, op)
         entry["disk_id"] = str(check_disk(api, entry)["id"])
     storage._atomic_save(state)
-    print("Depo hazır", entry["resource_name"])
+    print(tr('Depo hazır'), entry["resource_name"])
 
 
 def bind(d):
@@ -167,13 +168,13 @@ def bind(d):
     ]
     if not entries:
         raise ValueError(
-            "Uygun depo yok. Önce /storage prepare veya /storage mode ephemeral kullanın."
+            tr('Uygun depo yok. Önce /storage prepare veya /storage mode ephemeral kullanın.')
         )
     d["caches"] = entries
     if not any(
         e["location"] in (d["zone"], d["zone"].rsplit("-", 1)[0]) for e in entries
     ):
-        print("Hazır depolar:", ", ".join(e["location"] for e in entries))
+        print(tr('Hazır depolar:'), ", ".join(e["location"] for e in entries))
 
 
 def attach(d):
@@ -194,13 +195,13 @@ def attach(d):
     if not entry:
         if not d.get("fallback_ok"):
             raise RuntimeError(
-                "Bu bölgede hazır model diski yok. Kayıtlı konumu seçin veya geçici modu kullanın."
+                tr('Bu bölgede hazır model diski yok. Kayıtlı konumu seçin veya geçici modu kullanın.')
             )
-        print("Bu bölgede kayıtlı disk yok. Onaylanan geçici indirme kullanılacak.")
+        print(tr('Bu bölgede kayıtlı disk yok. Onaylanan geçici indirme kullanılacak.'))
         return
     if entry["mode"] == "pd":
         if not entry.get("disk_id") or not check_disk(guard.Compute(d), entry):
-            raise RuntimeError("Kayıtlı disk bulunamadı.")
+            raise RuntimeError(tr('Kayıtlı disk bulunamadı.'))
         d.update(storage_mode="pd", model_disk=entry["resource_name"])
     d["cache"] = entry
 
@@ -225,7 +226,7 @@ def signed(entry, verb):
     row = records[0] if isinstance(records, list) else records
     url = row.get("signed_url") or row.get("signedUrl", "")
     if not url.startswith("https://storage.googleapis.com/") or "Signature=" not in url:
-        raise ValueError("Depo bağlantısı imzalanamadı.")
+        raise ValueError(tr('Depo bağlantısı imzalanamadı.'))
     return shlex.quote(url)
 
 
@@ -250,7 +251,7 @@ fi
 """
         anchor = "cd /opt/g4\n"
         if anchor not in script:
-            raise ValueError("Model dizini bulunamadı.")
+            raise ValueError(tr('Model dizini bulunamadı.'))
         script = script.replace(anchor, anchor + mount, 1)
     if d.get("model", "maya") == "maya":
         return script
@@ -259,7 +260,7 @@ fi
     line = next(l for l in script.splitlines() if "-o models/model.gguf " in l)
     check = "echo '" + digest + "  models/model.gguf' | sha256sum -c -"
     if check not in script:
-        raise ValueError("Model doğrulama komutu bulunamadı.")
+        raise ValueError(tr('Model doğrulama komutu bulunamadı.'))
     get = line
     put = ""
     if entry["mode"] == "gcs":
@@ -290,7 +291,7 @@ def destroy(entry):
         or not entry["managed"]
         or entry["in_use"]
     ):
-        raise RuntimeError("Depo kullanımda veya proje uyuşmuyor.")
+        raise RuntimeError(tr('Depo kullanımda veya proje uyuşmuyor.'))
     if entry["mode"] == "pd":
         d["zone"] = cloud.valid_zone(entry["location"])
         api = guard.Compute(d)
@@ -299,12 +300,12 @@ def destroy(entry):
                 api, api.call("disks/" + entry["resource_name"], "DELETE")
             )
             if check_disk(api, entry):
-                raise RuntimeError("Disk silinmesi doğrulanamadı.")
+                raise RuntimeError(tr('Disk silinmesi doğrulanamadı.'))
     else:
         obj = object_info(d, entry)
         if obj:
             if obj.get("metadata", {}).get("gcu-cache") != entry["uid"]:
-                raise RuntimeError("Nesnenin sahiplik etiketi değişmiş.")
+                raise RuntimeError(tr('Nesnenin sahiplik etiketi değişmiş.'))
             object_info(d, entry, obj["generation"])
             if object_info(d, entry):
-                raise RuntimeError("Nesne hâlâ mevcut.")
+                raise RuntimeError(tr('Nesne hâlâ mevcut.'))

@@ -16,6 +16,8 @@ from gcu import agent, core, multiagent, service
 
 class MultiAgent080Tests(unittest.TestCase):
     def setUp(self):
+        from language_fixture import use_language
+        use_language(self, 'tr')
         stack = ExitStack()
         self.addCleanup(stack.close)
         self.tmp = Path(stack.enter_context(tempfile.TemporaryDirectory()))

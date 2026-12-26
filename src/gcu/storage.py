@@ -1,4 +1,5 @@
 """Model storage options (ephemeral, GCS, Persistent Disk), budgets, and cleanup."""
+from .i18n import tr
 
 import json
 import os
@@ -66,7 +67,7 @@ def load_state() -> dict:
 
 def set_mode(mode: str) -> dict:
     if mode not in MODES:
-        raise ValueError("Geçersiz depolama modu (ephemeral|gcs|pd).")
+        raise ValueError(tr('Geçersiz depolama modu (ephemeral|gcs|pd).'))
     state = load_state()
     state["mode"] = mode
     _atomic_save(state)
@@ -76,7 +77,7 @@ def set_mode(mode: str) -> dict:
 def set_budget(monthly_budget_usd) -> dict:
     val = D(str(monthly_budget_usd).replace(",", "."))
     if not val.is_finite() or val < 0:
-        raise ValueError("Aylık depolama bütçesi sıfır veya pozitif olmalı.")
+        raise ValueError(tr('Aylık depolama bütçesi sıfır veya pozitif olmalı.'))
     state = load_state()
     state["monthly_budget_usd"] = f"{val:.2f}"
     _atomic_save(state)
@@ -86,7 +87,7 @@ def set_budget(monthly_budget_usd) -> dict:
 def set_cleanup_days(days: int) -> dict:
     val = int(days)
     if val not in VALID_CLEANUP_DAYS:
-        raise ValueError("Otomatik temizlik süresi 0, 1, 3, 7, 14 veya 30 gün olmalı.")
+        raise ValueError(tr('Otomatik temizlik süresi 0, 1, 3, 7, 14 veya 30 gün olmalı.'))
     state = load_state()
     state["cleanup_days"] = val
     _atomic_save(state)
@@ -95,33 +96,33 @@ def set_cleanup_days(days: int) -> dict:
 
 def compare_options(size_gib: float) -> list[dict]:
     if size_gib <= 0:
-        raise ValueError("Model boyutu pozitif olmalı.")
+        raise ValueError(tr('Model boyutu pozitif olmalı.'))
     sz = D(str(round(size_gib, 2)))
     disk_sz = max(D("50"), sz + D("15"))
     return [
         {
             "mode": "ephemeral",
-            "label": "Geçici disk (Varsayılan)",
+            "label": tr('Geçici disk (Varsayılan)'),
             "monthly_usd": D("0.00"),
-            "startup": "Her oturumda yeniden indirilir (~3–8 dk)",
+            "startup": tr('Her oturumda yeniden indirilir (~3–8 dk)'),
             "persists": False,
-            "note": "Oturum kapanınca silinir; aylık depolama ücreti oluşmaz.",
+            "note": tr('Oturum kapanınca silinir; aylık depolama ücreti oluşmaz.'),
         },
         {
             "mode": "gcs",
-            "label": "Ekonomik Cloud Storage",
+            "label": tr('Ekonomik Cloud Storage'),
             "monthly_usd": (sz * RATE_USD_PER_GIB_MONTH["gcs"]).quantize(D("0.01")),
-            "startup": "Bölge içi hızlı aktarım (~1–2 dk)",
+            "startup": tr('Bölge içi hızlı aktarım (~1–2 dk)'),
             "persists": True,
-            "note": "Sunucu kapansa da ücret sürer. Model silindikçe fatura doğrudan düşer.",
+            "note": tr('Sunucu kapansa da ücret sürer. Model silindikçe fatura doğrudan düşer.'),
         },
         {
             "mode": "pd",
-            "label": "Hızlı Persistent Disk",
+            "label": tr('Hızlı Persistent Disk'),
             "monthly_usd": (disk_sz * RATE_USD_PER_GIB_MONTH["pd"]).quantize(D("0.01")),
-            "startup": "Anında bağlanır (~15–30 sn, indirme yok)",
+            "startup": tr('Anında bağlanır (~15–30 sn, indirme yok)'),
             "persists": True,
-            "note": "Sunucu kapansa da sabit disk kapasitesi ücretlenir. Dosya silmek tek başına faturayı düşürmez; disk silinmelidir.",
+            "note": tr('Sunucu kapansa da sabit disk kapasitesi ücretlenir. Dosya silmek tek başına faturayı düşürmez; disk silinmelidir.'),
         },
     ]
 
@@ -136,7 +137,7 @@ def register_stored_model(
     managed: bool = True,
 ) -> dict:
     if mode not in ("gcs", "pd"):
-        raise ValueError("Kalıcı depolama için gcs veya pd gerekli.")
+        raise ValueError(tr('Kalıcı depolama için gcs veya pd gerekli.'))
     ts = int(time.time() if now is None else now)
     state = load_state()
     entry = {
@@ -179,9 +180,9 @@ def budget_status(state: dict | None = None) -> dict:
     budget = D(str(st["monthly_budget_usd"]))
     warning = None
     if budget > 0 and total > budget:
-        warning = f"Aylık depolama bütçesi aşıldı ({total} / {budget} USD)."
+        warning = tr('Aylık depolama bütçesi aşıldı ({} / {} USD).', f'{total}', f'{budget}')
     elif budget > 0 and total >= budget * D("0.80"):
-        warning = f"Aylık depolama bütçesinin %80'ine ulaşıldı ({total} / {budget} USD)."
+        warning = tr("Aylık depolama bütçesinin %80'ine ulaşıldı ({} / {} USD).", f'{total}', f'{budget}')
     return {
         "total_monthly_usd": total,
         "budget_usd": budget,
@@ -202,7 +203,7 @@ def cleanup_preview(now: int | None = None, delete_disk: bool = False) -> dict:
             "candidates": [],
             "freed_gib": 0.0,
             "estimated_monthly_savings_usd": D("0.00"),
-            "note": "Otomatik temizlik kapalı.",
+            "note": tr('Otomatik temizlik kapalı.'),
         }
     ts = int(time.time() if now is None else now)
     cutoff = ts - days * 86400
@@ -220,10 +221,9 @@ def cleanup_preview(now: int | None = None, delete_disk: bool = False) -> dict:
         elif m.get("mode") == "pd":
             has_pd_files_only = True
     note = (
-        "Sabit kapasiteli Persistent Disk'te dosya silmek boş alan açar ancak tek başına faturayı düşürmez; "
-        "fatura tasarrufu için diskin kendisi silinmelidir."
+        tr("Sabit kapasiteli Persistent Disk'te dosya silmek boş alan açar ancak tek başına faturayı düşürmez; fatura tasarrufu için diskin kendisi silinmelidir.")
         if has_pd_files_only
-        else "Silinen nesneler aylık depolama faturasını doğrudan düşürür."
+        else tr('Silinen nesneler aylık depolama faturasını doğrudan düşürür.')
     )
     return {
         "enabled": True,

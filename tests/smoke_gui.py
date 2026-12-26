@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if len(sys.argv) > 1:
             w.grab().save(sys.argv[1] + ".png")
         print(w.out.toPlainText()[-220:])
-        app.exit(0 if "1 dosya" in w.out.toPlainText() else 1)
+        app.exit(0 if "1 file" in w.out.toPlainText() else 1)
 
     w.run("/scan")
     QTimer.singleShot(1000, finish)

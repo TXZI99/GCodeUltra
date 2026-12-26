@@ -1,4 +1,5 @@
 """Read only the matching credit in a dedicated Google Cloud Console profile."""
+from .i18n import tr
 
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -14,7 +15,7 @@ class CreditError(RuntimeError):
 
 def account(value):
     if not re.fullmatch(r"[A-Z0-9]{6}(?:-[A-Z0-9]{6}){2}", value):
-        raise CreditError("Faturalandırma kimliği geçersiz.")
+        raise CreditError(tr('Faturalandırma kimliği geçersiz.'))
     return value
 
 
@@ -27,7 +28,7 @@ def money(text):
     m = re.fullmatch(r"(₺|TRY|US\$|USD|€|EUR)(\d{1,3}(?:,\d{3})*|\d+)\.(\d\d)", s)
     if not m:
         raise CreditError(
-            "Para birimi veya sayı biçimi belirsiz. İngilizce konsol gerekli."
+            tr('Para birimi veya sayı biçimi belirsiz. İngilizce konsol gerekli.')
         )
     cur = {"₺": "TRY", "US$": "USD", "€": "EUR"}.get(m[1], m[1])
     return cur, Decimal(m[2].replace(",", "") + "." + m[3])
@@ -37,7 +38,7 @@ def day(value):
     months = "January February March April May June July August September October November December".split()
     m = re.fullmatch(r"([A-Za-z]+) (\d{1,2}), (\d{4})", value)
     if not m or m[1] not in months:
-        raise CreditError("Kredi tarihi okunamadı.")
+        raise CreditError(tr('Kredi tarihi okunamadı.'))
     return int(
         datetime(
             int(m[3]), months.index(m[1]) + 1, int(m[2]), tzinfo=timezone.utc
@@ -47,7 +48,7 @@ def day(value):
 
 def parse_rows(page_url, rows, billing, project, now, eligible=False):
     if urlsplit(page_url)[:3] != urlsplit(url(billing))[:3]:
-        raise CreditError("Konsol hesabı veya sayfa farklı.")
+        raise CreditError(tr('Konsol hesabı veya sayfa farklı.'))
     matches = [
         r
         for r in rows
@@ -56,18 +57,18 @@ def parse_rows(page_url, rows, billing, project, now, eligible=False):
         and r[6] == "Starter:Credit-" + billing
     ]
     if len(matches) != 1:
-        raise CreditError("Tek bir eşleşen Welcome credit bulunamadı.")
+        raise CreditError(tr('Tek bir eşleşen Welcome credit bulunamadı.'))
     row = matches[0]
     if row[1] != "Available":
-        raise CreditError("Welcome credit kullanıma açık değil.")
+        raise CreditError(tr('Welcome credit kullanıma açık değil.'))
     currency, remaining = money(row[3])
     cur, original = money(row[4])
     if currency != cur or remaining > original or original <= 0:
-        raise CreditError("Kredi tutarları tutarsız.")
+        raise CreditError(tr('Kredi tutarları tutarsız.'))
     # Stop a day before the printed date to avoid relying on billing time zone.
     expiry = day(row[9]) - 86400
     if not day(row[8]) <= now < expiry:
-        raise CreditError("Kredi tarih aralığı veya son gün tamponu uygun değil.")
+        raise CreditError(tr('Kredi tarih aralığı veya son gün tamponu uygun değil.'))
     return Credit(billing, project, currency, remaining, now, expiry, eligible, True)
 
 
@@ -77,7 +78,7 @@ def chrome():
             p = Path(os.environ[key]) / "Google/Chrome/Application/chrome.exe"
             if p.is_file():
                 return p
-    raise CreditError("Google Chrome bulunamadı.")
+    raise CreditError(tr('Google Chrome bulunamadı.'))
 
 
 def read(billing, project, interactive=False, eligible=False):
@@ -90,7 +91,7 @@ def read(billing, project, interactive=False, eligible=False):
         import subprocess
 
         print(
-            "GCU için açılan ayrı Chrome penceresinde hesabı doğrulayın. Krediler görününce yalnızca bu pencereyi kapatın.",
+            tr('GCU için açılan ayrı Chrome penceresinde hesabı doğrulayın. Krediler görününce yalnızca bu pencereyi kapatın.'),
             flush=True,
         )
         process = subprocess.Popen(
@@ -109,10 +110,10 @@ def read(billing, project, interactive=False, eligible=False):
             process.wait(timeout=300)
         except subprocess.TimeoutExpired:
             raise CreditError(
-                "Chrome penceresini kapatıp Bakiyeyi yenile seçeneğini kullanın."
+                tr('Chrome penceresini kapatıp Bakiyeyi yenile seçeneğini kullanın.')
             ) from None
     elif not (profile / "Default").exists():
-        raise CreditError("Önce gcu cloud credit ile Google kredi ekranını bağlayın.")
+        raise CreditError(tr('Önce gcu cloud credit ile Google kredi ekranını bağlayın.'))
     try:
         with sync_playwright() as engine:
             ctx = engine.chromium.launch_persistent_context(
@@ -159,5 +160,5 @@ def read(billing, project, interactive=False, eligible=False):
         raise
     except Exception:
         raise CreditError(
-            "Kredi doğrulanamadı. Ayrı GCU Chrome oturumunda Google girişini tamamlayın. Erişim yoksa korumalı başlatma kapalıdır."
+            tr('Kredi doğrulanamadı. Ayrı GCU Chrome oturumunda Google girişini tamamlayın. Erişim yoksa korumalı başlatma kapalıdır.')
         ) from None

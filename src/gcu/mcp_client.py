@@ -4,6 +4,7 @@ Security rules:
 - Servers are ONLY loaded from user-controlled HOME/mcp.json (never auto-imported from project repos).
 - Tool invocations pass through the project's permission mode (Manual/Auto/Handsfree).
 """
+from .i18n import tr
 
 import json
 import os
@@ -42,10 +43,10 @@ def list_servers() -> dict[str, dict]:
 def add_server(name: str, command: str, args: list[str] | None = None) -> dict:
     clean = name.strip()
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,40}", clean):
-        raise ValueError("MCP sunucu adı 1–40 harf, rakam, tire veya alt çizgi içermeli.")
+        raise ValueError(tr('MCP sunucu adı 1–40 harf, rakam, tire veya alt çizgi içermeli.'))
     cmd = command.strip()
     if not cmd:
-        raise ValueError("MCP başlatma komutu gerekli.")
+        raise ValueError(tr('MCP başlatma komutu gerekli.'))
     servers = list_servers()
     entry = {
         "name": clean,
@@ -113,12 +114,12 @@ def _rpc_stdio(entry: dict, method: str, params: dict | None = None, timeout: fl
                 continue
         if 2 not in responses:
             raise RuntimeError(
-                "MCP sunucusu beklenen yanıtı döndürmedi: "
+                tr('MCP sunucusu beklenen yanıtı döndürmedi: ')
                 + err.decode("utf8", "replace")[:200]
             )
         resp = responses[2]
         if "error" in resp:
-            raise RuntimeError("MCP hatası: " + str(resp["error"]))
+            raise RuntimeError(tr('MCP hatası: ') + str(resp["error"]))
         return resp.get("result", {})
     finally:
         if proc.poll() is None:
@@ -128,7 +129,7 @@ def _rpc_stdio(entry: dict, method: str, params: dict | None = None, timeout: fl
 def list_tools(name: str) -> list[dict]:
     servers = list_servers()
     if name not in servers:
-        raise KeyError(f"MCP sunucusu bulunamadı: {name}")
+        raise KeyError(tr('MCP sunucusu bulunamadı: {}', f'{name}'))
     result = _rpc_stdio(servers[name], "tools/list", {})
     return list(result.get("tools", []))
 
@@ -143,13 +144,13 @@ def call_tool(
     """Invoke an MCP tool with common project permission enforcement."""
     servers = list_servers()
     if name not in servers:
-        raise KeyError(f"MCP sunucusu bulunamadı: {name}")
+        raise KeyError(tr('MCP sunucusu bulunamadı: {}', f'{name}'))
     if mode in ("Manual", "Auto"):
         reply = ui.get_input(
-            f"MCP aracı çalıştırılsın mı? {name}/{tool_name} {json.dumps(arguments, ensure_ascii=False)} [e/H]"
+            tr('MCP aracı çalıştırılsın mı? {}/{} {} [e/H]', f'{name}', f'{tool_name}', f'{json.dumps(arguments, ensure_ascii=False)}')
         )
-        if reply.strip().lower() != "e":
-            raise PermissionError("MCP araç çağrısı kullanıcı tarafından reddedildi.")
+        if reply.strip().lower() not in ("e","y"):
+            raise PermissionError(tr('MCP araç çağrısı kullanıcı tarafından reddedildi.'))
     return _rpc_stdio(
         servers[name],
         "tools/call",

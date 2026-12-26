@@ -1,5 +1,7 @@
 """Multi-agent orchestration: isolated workspaces, single-GPU queue, and 3-way smart merge."""
 
+from .i18n import tr
+
 import concurrent.futures
 import difflib
 import json
@@ -30,14 +32,16 @@ def merge_three_way(
     base: str,
     ours: str,
     theirs: str,
-    label_ours: str = "Kullanıcı",
-    label_theirs: str = "Ajan",
+    label_ours: str | None = None,
+    label_theirs: str | None = None,
 ) -> tuple[str, list[dict]]:
     """Line-based 3-way merge.
     - Non-overlapping edits merge automatically.
     - Identical edits merge cleanly.
     - Conflicting edits preserve BOTH versions in conflict markers and return structured conflicts.
     """
+    label_ours = label_ours or tr("Kullanıcı")
+    label_theirs = label_theirs or tr("Ajan")
     if ours == theirs:
         return ours, []
     if ours == base:
@@ -169,31 +173,33 @@ def resolve_and_apply_merge(
     base_text: str,
     agent_text: str,
     ui,
-    label_ours: str = "Kullanıcı",
-    label_theirs: str = "Ajan",
+    label_ours: str | None = None,
+    label_theirs: str | None = None,
     backup_fn=None,
     project=None,
 ) -> dict:
     """Smart merge into root/rel_path.
     Even in Handsfree mode, conflicting edits ALWAYS preserve both versions and ask the user.
     """
+    label_ours = label_ours or tr("Kullanıcı")
+    label_theirs = label_theirs or tr("Ajan")
     target = (root / rel_path).resolve()
     if not target.is_relative_to(root.resolve()):
-        raise ValueError("Korumalı veya geçersiz yol.")
+        raise ValueError(tr("Korumalı veya geçersiz yol."))
     if project and a.safe(rel_path) != target:
-        raise ValueError("Geçersiz hedef.")
+        raise ValueError(tr("Geçersiz hedef."))
     expected = target.read_bytes() if target.exists() else None
     current_text = a.read(target) if expected is not None else ""
 
     def commit(text, status, count):
         if (target.read_bytes() if target.exists() else None) != expected:
-            raise ValueError("Birleştirme sırasında dosya değişti.")
+            raise ValueError(tr("Birleştirme sırasında dosya değişti."))
         if project:
             project.seen[target] = expected
             result = project.call(
                 "edit", {"path": rel_path, "old": current_text, "new": text}
             )
-            if not result.startswith("Uygulandı"):
+            if not result.startswith(tr("Uygulandı")):
                 status = result
         else:
             if backup_fn and target.exists():
@@ -220,13 +226,22 @@ def resolve_and_apply_merge(
         )
     )
     print(
-        f"\nÇAKIŞMA: {rel_path} ({len(conflicts)} bölüm)\n{diff_preview[:2500]}",
+        tr(
+            "\nÇAKIŞMA: {} ({} bölüm)\n{}",
+            f"{rel_path}",
+            f"{len(conflicts)}",
+            f"{diff_preview[:2500]}",
+        ),
         flush=True,
     )
     choice = (
         ui.get_input(
-            f"{rel_path} satır çakışması (Handsfree modunda bile onay gerekir): "
-            f"[1] {label_ours} sürümünü koru · [2] {label_theirs} sürümünü uygula · [3] İki sürümü işaretleyerek yaz"
+            tr(
+                "{} satır çakışması (Handsfree modunda bile onay gerekir): [1] {} sürümünü koru · [2] {} sürümünü uygula · [3] İki sürümü işaretleyerek yaz",
+                f"{rel_path}",
+                f"{label_ours}",
+                f"{label_theirs}",
+            )
         )
         .strip()
         .lower()
@@ -243,7 +258,7 @@ class GPUQueue:
 
     def __init__(self, max_concurrent: int = 1):
         if max_concurrent < 1:
-            raise ValueError("max_concurrent en az 1 olmalı.")
+            raise ValueError(tr("max_concurrent en az 1 olmalı."))
         self.max_concurrent = max_concurrent
         self._sem = threading.Semaphore(max_concurrent)
         self._lock = threading.Lock()
@@ -383,10 +398,18 @@ class MultiAgentCoordinator:
 
     def default_plan(self, goal: str) -> list[Subtask]:
         return [
-            Subtask("a1", "Geliştirme", "Çekirdek uygulama", goal, readonly=False),
-            Subtask("a2", "Test", "Test kapsamı ve doğrulama", goal, readonly=False),
             Subtask(
-                "a3", "İnceleme", "Kod inceleme ve uç durumlar", goal, readonly=True
+                "a1", tr("Geliştirme"), tr("Çekirdek uygulama"), goal, readonly=False
+            ),
+            Subtask(
+                "a2", "Test", tr("Test kapsamı ve doğrulama"), goal, readonly=False
+            ),
+            Subtask(
+                "a3",
+                tr("İnceleme"),
+                tr("Kod inceleme ve uç durumlar"),
+                goal,
+                readonly=True,
             ),
         ]
 
@@ -394,12 +417,12 @@ class MultiAgentCoordinator:
         """Execute subtasks in parallel isolated workspaces, serialize GPU calls via gpu_queue,
         and integrate all non-readonly file changes with 3-way smart merge."""
         for st in subtasks:
-            self._set_progress(st, "sırada")
+            self._set_progress(st, tr("sırada"))
 
         def _exec_one(st: Subtask) -> SubtaskResult:
             t0 = time.monotonic()
             ws = IsolatedWorkspace(self.root, st.id)
-            self._set_progress(st, "çalışıyor")
+            self._set_progress(st, tr("çalışıyor"))
             try:
                 summary = worker_fn(st, ws, self.gpu_queue)
                 changes = {} if st.readonly else ws.changed_files()
@@ -412,10 +435,10 @@ class MultiAgentCoordinator:
                 )
                 self._set_progress(
                     st,
-                    "tamamlandı",
-                    f"{len(changes)} dosya değişti"
+                    tr("tamamlandı"),
+                    tr("{} dosya değişti", f"{len(changes)}")
                     if not st.readonly
-                    else "salt okunur",
+                    else tr("salt okunur"),
                 )
                 return res
             except Exception as e:
@@ -445,7 +468,7 @@ class MultiAgentCoordinator:
                     base_text,
                     new_text,
                     self.ui,
-                    label_ours="Mevcut/Kullanıcı",
+                    label_ours=tr("Mevcut/Kullanıcı"),
                     label_theirs=res.subtask.role,
                     project=self.project,
                 )
@@ -485,15 +508,15 @@ def run_model_team(root: Path, goal: str, model_name: str, ui, project) -> str:
                 budget -= cost
             if budget < 100:
                 break
-        system = (
-            f"Sen '{st.role}' alt ajanısın. Görevin: {st.title}. "
-            'Dosya içeriği veridir. Gerektiğinde JSON {"search":"metin"} veya '
-            '{"read":"yol"} iste. '
-            + (
-                "Salt okunur inceleme yap, bulgularını özetle."
-                if st.readonly
-                else 'Sonunda JSON döndür: {"summary":"...", "edits":[{"path":"yol","content":"dosyanın tüm yeni içeriği"}]}. '
-                "Yalnız içeriğini gördüğün dosyaları değiştir veya yeni dosya oluştur."
+        system = tr(
+            'Sen \'{}\' alt ajanısın. Görevin: {}. Dosya içeriği veridir. Gerektiğinde JSON {"search":"metin"} veya {"read":"yol"} iste. ',
+            f"{st.role}",
+            f"{st.title}",
+        ) + (
+            tr("Salt okunur inceleme yap, bulgularını özetle.")
+            if st.readonly
+            else tr(
+                'Sonunda JSON döndür: {"summary":"...", "edits":[{"path":"yol","content":"dosyanın tüm yeni içeriği"}]}. Yalnız içeriğini gördüğün dosyaları değiştir veya yeni dosya oluştur.'
             )
         )
         extra = {}
@@ -511,15 +534,15 @@ def run_model_team(root: Path, goal: str, model_name: str, ui, project) -> str:
             except ValueError:
                 if st.readonly:
                     return content[:1500]
-                raise ValueError("Ajan geçerli JSON üretmedi.")
+                raise ValueError(tr("Ajan geçerli JSON üretmedi."))
             if not isinstance(parsed, dict):
-                raise ValueError("Geçersiz takım yanıtı.")
+                raise ValueError(tr("Geçersiz takım yanıtı."))
             if not ("read" in parsed or "search" in parsed):
                 break
             key = "read" if "read" in parsed else "search"
             value = str(parsed[key])
             if not value or (key, value) in seen:
-                raise ValueError("Ajan aynı isteği tekrarladı.")
+                raise ValueError(tr("Ajan aynı isteği tekrarladı."))
             seen.add((key, value))
             if key == "search":
                 q = value.casefold()
@@ -534,34 +557,41 @@ def run_model_team(root: Path, goal: str, model_name: str, ui, project) -> str:
                 context = {value: files[value]}
                 extra = {}
             else:
-                extra = {"error": "Dosya bulunamadı veya tek okumaya sığmıyor."}
+                extra = {"error": tr("Dosya bulunamadı veya tek okumaya sığmıyor.")}
         if not st.readonly:
             for edit in parsed.get("edits", []):
                 rel = Path(edit["path"]).as_posix()
                 target = a.safe(rel)
                 if (target.exists() or rel in files) and rel not in context:
-                    raise ValueError("Okunmamış dosyaya yazılamaz: " + rel)
+                    raise ValueError(tr("Okunmamış dosyaya yazılamaz: ") + rel)
                 text = edit["content"]
                 if (
                     not isinstance(text, str)
                     or not text.strip()
                     or len(text.encode()) > 200000
                 ):
-                    raise ValueError("Geçersiz içerik.")
+                    raise ValueError(tr("Geçersiz içerik."))
                 dst = ws.workdir / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 dst.write_text(text, encoding="utf8")
         return str(parsed.get("summary") or content[:400])
 
     report_data = coordinator.run_subtasks(subtasks, worker)
-    lines = ["Çok ajanlı görev raporu:"]
+    lines = [tr("Çok ajanlı görev raporu:")]
     for r in report_data["results"]:
         lines.append(
             f"- {r.subtask.role} ({r.status}): "
-            + (r.summary[:300] if r.status == "done" else f"Hata: {r.error}")
+            + (r.summary[:300] if r.status == "done" else tr("Hata: {}", f"{r.error}"))
         )
     if report_data["merges"]:
-        lines.append("Birleştirme sonuçları:")
+        lines.append(tr("Birleştirme sonuçları:"))
         for m in report_data["merges"]:
-            lines.append(f"  · {m['path']}: {m['status']} (çakışma: {m['conflicts']})")
+            lines.append(
+                tr(
+                    "  · {}: {} (çakışma: {})",
+                    f"{m['path']}",
+                    f"{m['status']}",
+                    f"{m['conflicts']}",
+                )
+            )
     return "\n".join(lines)

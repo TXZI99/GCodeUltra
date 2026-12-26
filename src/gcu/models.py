@@ -1,4 +1,5 @@
 """Public Hub metadata only. No remote code or model weights."""
+from .i18n import tr
 
 import json, re, urllib.request
 from urllib.parse import urlsplit
@@ -22,13 +23,13 @@ def repo(value):
     if value.startswith("https://"):
         u = urlsplit(value)
         if u.netloc != "huggingface.co" or u.query or u.fragment:
-            raise ValueError("Hugging Face depo bağlantısı gerekli.")
+            raise ValueError(tr('Hugging Face depo bağlantısı gerekli.'))
         value = u.path.strip("/")
     if (
         not re.fullmatch(r"[\w-][\w.-]{0,95}/[\w-][\w.-]{0,95}", value, re.ASCII)
         or ".." in value
     ):
-        raise ValueError("Biçim: yayıncı/model")
+        raise ValueError(tr('Biçim: yayıncı/model'))
     return value
 
 
@@ -79,19 +80,19 @@ def lookup(value, capacity):
     items = catalog(data)
     lines = [
         name,
-        "Lisans · " + str((data.get("cardData") or {}).get("license", "Belirtilmemiş")),
-        "Yalnız ağırlık boyutu. Bağlam, KV ve çalışma alanı dahil değildir.\n",
+        tr('Lisans · ') + str((data.get("cardData") or {}).get("license", tr('Belirtilmemiş'))),
+        tr('Yalnız ağırlık boyutu. Bağlam, KV ve çalışma alanı dahil değildir.\n'),
     ]
     for key, (engine, n) in sorted(items.items())[:80]:
         size = "?" if not n else f"{n / 2**30:.2f} GiB"
         note = (
-            " · VRAM üzerinde, daha küçük sürüm veya RAM desteği gerekli"
+            tr(' · VRAM üzerinde, daha küçük sürüm veya RAM desteği gerekli')
             if n and n > capacity * 2**30
             else ""
         )
         lines.extend([key, f"  {size}  ·  Aday: {engine}{note}"])
     if not items:
-        lines.append("Tanınan model dosyası bulunamadı.")
+        lines.append(tr('Tanınan model dosyası bulunamadı.'))
     return "\n".join(lines)
 
 
@@ -122,15 +123,15 @@ SUPPORT_MATRIX = {
 # Approximate relative hourly cost index (for comparison when live pricing is unavailable)
 # and relative decode speed tier.
 GPU_COMPARE = {
-    "g12": (12, 22, 1.0, "Giriş"),
-    "t4":  (16, 30, 1.1, "Temel"),
-    "g24": (24, 45, 1.8, "Orta"),
-    "l4":  (24, 32, 2.0, "Orta-Hızlı"),
-    "a40": (40, 85, 3.6, "Yüksek"),
-    "g48": (48, 90, 3.4, "Yüksek"),
-    "a80": (80, 170, 6.5, "Çok Yüksek"),
-    "h80": (80, 234, 9.5, "En Hızlı"),
-    "g96": (96, 180, 4.8, "En Geniş VRAM"),
+    "g12": (12, 22, 1.0, tr('Giriş')),
+    "t4":  (16, 30, 1.1, tr('Temel')),
+    "g24": (24, 45, 1.8, tr('Orta')),
+    "l4":  (24, 32, 2.0, tr('Orta-Hızlı')),
+    "a40": (40, 85, 3.6, tr('Yüksek')),
+    "g48": (48, 90, 3.4, tr('Yüksek')),
+    "a80": (80, 170, 6.5, tr('Çok Yüksek')),
+    "h80": (80, 234, 9.5, tr('En Hızlı')),
+    "g96": (96, 180, 4.8, tr('En Geniş VRAM')),
 }
 
 
@@ -150,7 +151,7 @@ def detect_format(path_or_group: str, quant_method: str = "") -> tuple[str, str]
         return "gptq", "vLLM"
     if ".safetensors" in low or "safetensors" in low:
         return "safetensors", "vLLM"
-    raise ValueError("Desteklenmeyen model biçimi (GGUF, EXL3, AWQ, GPTQ, Safetensors).")
+    raise ValueError(tr('Desteklenmeyen model biçimi (GGUF, EXL3, AWQ, GPTQ, Safetensors).'))
 
 
 def estimate_vram(
@@ -163,10 +164,10 @@ def estimate_vram(
 ) -> dict:
     """Detailed VRAM breakdown in GiB. Marks approximate=True when model config is absent."""
     if weight_bytes <= 0 or ctx < 512 or not 0.0 < gpu_fraction <= 1.0:
-        raise ValueError("Geçersiz VRAM hesaplama parametreleri.")
+        raise ValueError(tr('Geçersiz VRAM hesaplama parametreleri.'))
     kv_bpe = KV_BYTES_PER_ELEMENT.get(kv_cache.lower())
     if kv_bpe is None:
-        raise ValueError("Desteklenmeyen KV önbellek türü.")
+        raise ValueError(tr('Desteklenmeyen KV önbellek türü.'))
 
     weight_gib = weight_bytes / (2**30)
     gpu_weight_gib = weight_gib * gpu_fraction
@@ -223,10 +224,10 @@ def suggest_optimizations(
                     suggestions.append(
                         {
                             "kind": "context",
-                            "label": f"Bağlamı {shorter:,} tokena düşür",
+                            "label": tr('Bağlamı {} tokena düşür', f'{shorter:,}'),
                             "vram_gib": est["total_vram_gib"],
-                            "perf": "Aynı hız, daha kısa hafıza",
-                            "cost": "Ek maliyet yok",
+                            "perf": tr('Aynı hız, daha kısa hafıza'),
+                            "cost": tr('Ek maliyet yok'),
                             "params": {"ctx": shorter},
                         }
                     )
@@ -240,10 +241,10 @@ def suggest_optimizations(
                 suggestions.append(
                     {
                         "kind": "kv_cache",
-                        "label": f"KV önbelleğini {target_kv} yap",
+                        "label": tr('KV önbelleğini {} yap', f'{target_kv}'),
                         "vram_gib": est["total_vram_gib"],
-                        "perf": "Hafif kalite farkı, aynı hız",
-                        "cost": "Ek maliyet yok",
+                        "perf": tr('Hafif kalite farkı, aynı hız'),
+                        "cost": tr('Ek maliyet yok'),
                         "params": {"kv_cache": target_kv},
                     }
                 )
@@ -259,11 +260,11 @@ def suggest_optimizations(
                     suggestions.append(
                         {
                             "kind": "offload",
-                            "label": f"Ağırlığın %{int(frac * 100)}'ini GPU, %{int((1 - frac) * 100)}'ini RAM'de çalıştır",
+                            "label": tr("Ağırlığın %{}'ini GPU, %{}'ini RAM'de çalıştır", f'{int(frac * 100)}', f'{int((1 - frac) * 100)}'),
                             "vram_gib": est["total_vram_gib"],
                             "ram_gib": est["ram_offload_gib"],
-                            "perf": "Belirgin biçimde daha yavaş (PCIe/CPU)",
-                            "cost": "Ek maliyet yok",
+                            "perf": tr('Belirgin biçimde daha yavaş (PCIe/CPU)'),
+                            "cost": tr('Ek maliyet yok'),
                             "params": {"gpu_fraction": frac},
                         }
                     )
@@ -280,10 +281,10 @@ def suggest_optimizations(
                 suggestions.append(
                     {
                         "kind": "gpu",
-                        "label": f"{alt_gpu.upper()} ({alt_vram} GB VRAM) seç",
+                        "label": tr('{} ({} GB VRAM) seç', f'{alt_gpu.upper()}', f'{alt_vram}'),
                         "vram_gib": current["total_vram_gib"],
-                        "perf": f"Tam GPU hızı ({tier})",
-                        "cost": f"~{ratio}x saatlik maliyet",
+                        "perf": tr('Tam GPU hızı ({})', f'{tier}'),
+                        "cost": tr('~{}x saatlik maliyet', f'{ratio}'),
                         "params": {"gpu": alt_gpu},
                     }
                 )

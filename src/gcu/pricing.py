@@ -1,4 +1,5 @@
 """Public Google Cloud list rates, bound to the actual GCU G4 payload."""
+from .i18n import tr
 
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal as D, ROUND_CEILING
@@ -15,7 +16,7 @@ ITEMS = (
     ("48 vCPU", "h", 48),
     ("180 GiB RAM", "GiBy.h", 180),
     ("Hyperdisk", "GiBy.mo", DISK_GIB / MONTH),
-    ("Yerel SSD", "GiBy.mo", 1500 / MONTH),
+    (tr('Yerel SSD'), "GiBy.mo", 1500 / MONTH),
     ("IPv4", "h", 1),
 )
 IP = "4AF8-7C1F-39C4"
@@ -58,7 +59,7 @@ def item_price(token, currency, pair):
     )
     with urllib.request.urlopen(req, timeout=15) as response:
         return (
-            parse(json.load(response), sku, currency, unit, label == "Yerel SSD")
+            parse(json.load(response), sku, currency, unit, label == tr('Yerel SSD'))
             * count
         )
 
@@ -67,7 +68,7 @@ def parts(d, region):
     label, machine, mem, cores, ram, local, slot = fleet.card(d)
     if d.get("gpu") in fleet.FRACTIONAL:
         raise ValueError(
-            "Paylaşımlı G4 fiyatı doğrulanamadı. Tek konum ve elle saatlik tutar seçin."
+            tr('Paylaşımlı G4 fiyatı doğrulanamadı. Tek konum ve elle saatlik tutar seçin.')
         )
     disk = fleet.recipe(d)[2]
     if slot is None:
@@ -84,7 +85,7 @@ def parts(d, region):
         ("Disk", "GiBy.mo", disk / MONTH),
     ]
     if local:
-        items.append(("Yerel SSD", "GiBy.mo", local / MONTH))
+        items.append((tr('Yerel SSD'), "GiBy.mo", local / MONTH))
     return list(zip(ids, items, strict=True))
 
 
@@ -113,7 +114,7 @@ def catalog_prices(token, currency, wanted):
         except urllib.error.HTTPError as exc:
             if exc.code == 429:
                 raise RuntimeError(
-                    "Google fiyat sorgusu kotası doldu. Eski fiyat kullanılmadı. Birkaç dakika sonra tekrar dene."
+                    tr('Google fiyat sorgusu kotası doldu. Eski fiyat kullanılmadı. Birkaç dakika sonra tekrar dene.')
                 ) from None
             raise
         with response:
@@ -150,7 +151,7 @@ def bulk(token, currency, groups):
         costs = []
         for key, (label, unit, count) in pairs:
             actual, rate = rates.get(key, (None, None))
-            if actual != unit or rate < 0 or (not rate and label != "Yerel SSD"):
+            if actual != unit or rate < 0 or (not rate and label != tr('Yerel SSD')):
                 break
             costs.append(rate * count)
         else:
@@ -161,7 +162,7 @@ def bulk(token, currency, groups):
 def quote(d, currency):
     region = cloud.valid_zone(d["zone"]).rsplit("-", 1)[0]
     if currency not in ("TRY", "USD", "EUR"):
-        raise ValueError("GPU Spot için bu bölge veya para birimi desteklenmiyor.")
+        raise ValueError(tr('GPU Spot için bu bölge veya para birimi desteklenmiyor.'))
     token = cloud.gc("auth", "print-access-token", "--account=" + d["user"], raw=True)
 
     pairs = parts(d, region) + [(IP, ITEMS[-1])]
@@ -177,7 +178,7 @@ def quote(d, currency):
         costs = bulk(token, currency, {region: pairs}).get(region)
     if not costs:
         raise RuntimeError(
-            "Google Cloud Spot fiyatı doğrulanamadı. Cloud Billing API erişimini ve bağlantıyı kontrol edin. Otomatik hesap yapılmadı."
+            tr('Google Cloud Spot fiyatı doğrulanamadı. Cloud Billing API erişimini ve bağlantıyı kontrol edin. Otomatik hesap yapılmadı.')
         ) from None
     total = sum(costs)
     rate = (total * D("1.20")).quantize(D("0.01"), rounding=ROUND_CEILING)
@@ -191,7 +192,7 @@ def quote(d, currency):
         )
     )
     print(
-        f"Liste {total:.2f} {currency}/sa · %20 güvenlik payıyla {rate} {currency}/sa. Trafik ve vergi hariç.",
+        tr('Liste {} {}/sa · %20 güvenlik payıyla {} {}/sa. Trafik ve vergi hariç.', f'{total:.2f}', f'{currency}', f'{rate}', f'{currency}'),
         flush=True,
     )
     return rate
@@ -240,8 +241,8 @@ def zones(d, token):
 
 def ranked(d, currency):
     if currency not in ("TRY", "USD", "EUR"):
-        raise ValueError("Geçersiz para birimi.")
-    print("GPU Spot konumları ve güncel Google fiyatları sorgulanıyor…", flush=True)
+        raise ValueError(tr('Geçersiz para birimi.'))
+    print(tr('GPU Spot konumları ve güncel Google fiyatları sorgulanıyor…'), flush=True)
     token = cloud.gc("auth", "print-access-token", "--account=" + d["user"], raw=True)
     locations = zones(d, token)
     regions = sorted({z.rsplit("-", 1)[0] for z in locations})
@@ -265,7 +266,7 @@ def ranked(d, currency):
                 continue
         prices = {r: sum(vals) for r, vals in bulk(token, currency, groups).items()}
         for region in sorted(set(regions) - set(prices)):
-            print(region, "· fiyat eksik, atlandı.")
+            print(region, tr('· fiyat eksik, atlandı.'))
     else:
         with ThreadPoolExecutor(max_workers=10) as pool:
             ip = pool.submit(read, (IP, ITEMS[-1]))
@@ -279,14 +280,14 @@ def ranked(d, currency):
             for r in regions:
                 values = [job.result() for job in jobs.get(r, [])] + [ip.result()]
                 if r not in jobs or None in values:
-                    print(r, "· fiyat eksik, atlandı.", flush=True)
+                    print(r, tr('· fiyat eksik, atlandı.'), flush=True)
                     continue
                 prices[r] = sum(values)
     if not prices:
-        raise RuntimeError("GPU Spot için güncel bölge fiyatı doğrulanamadı.")
+        raise RuntimeError(tr('GPU Spot için güncel bölge fiyatı doğrulanamadı.'))
     result = []
     print(
-        f"{len(prices)}/{len(regions)} bölge · {currency}/sa · liste ve %20 paylı tutar · trafik ve vergi hariç"
+        tr('{}/{} bölge · {}/sa · liste ve %20 paylı tutar · trafik ve vergi hariç', f'{len(prices)}', f'{len(regions)}', f'{currency}')
     )
     for region in sorted(prices, key=lambda r: (prices[r], r)):
         total = prices[region]
