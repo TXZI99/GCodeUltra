@@ -1,72 +1,77 @@
 <div align="center">
 
+**English** · [Türkçe](README.tr.md)
+
 <img src="docs/images/mark.png" alt="" width="68">
 
 # GCodeUltra
 
-**Windows için masaüstü ve terminalde çalışan kodlama asistanı**
+**A desktop and terminal coding assistant for Windows**
 
-Projeyi masaüstünde açın, görevi terminalden devralın. Modeli ve GPU’yu aynı uygulamadan yönetin.
+Open a project on your desktop, take over a running task from the terminal, and manage your model and GPU in one place.
 
-[![Windows testleri](https://github.com/TXZI99/GCodeUltra/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/TXZI99/GCodeUltra/actions/workflows/windows.yml)
-[![Sürüm](https://img.shields.io/badge/v1.0.0-%C3%B6n_s%C3%BCr%C3%BCm-45d6bf?style=flat-square)](https://github.com/TXZI99/GCodeUltra/releases/tag/v1.0.0)
-[![Lisans](https://img.shields.io/badge/Lisans-CC_BY--NC--SA_4.0-475569?style=flat-square)](LICENSE)
+[![Windows checks](https://github.com/TXZI99/GCodeUltra/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/TXZI99/GCodeUltra/actions/workflows/windows.yml)
+[![Release](https://img.shields.io/badge/v1.0.0-prerelease-45d6bf?style=flat-square)](https://github.com/TXZI99/GCodeUltra/releases/tag/v1.0.0)
+[![License](https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-475569?style=flat-square)](LICENSE)
 
-**[Windows x64 için indir](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/GCodeUltra-Setup.exe)** · [Kurulum](#kurulum) · [Bulut bağlantısı](#bulut) · [Komutlar](#komutlar) · [Sorun giderme](#yardim)
+**[Download for Windows x64](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/GCodeUltra-Setup.exe)** · [Installation](#install) · [Google Cloud](#cloud) · [Commands](#commands) · [Troubleshooting](#help)
 
-![GCodeUltra, Orbit projesinde /scan ile iki Python dosyası ve bir Markdown dosyasını yerel olarak sayıyor](docs/images/scan.gif)
+![GCodeUltra scans the Orbit sample project and counts two Python files and one Markdown file](docs/images/scan.gif)
 
-<sub>Orbit örnek projesi · Yerel tarama · Model veya bulut hesabı gerekmez</sub>
+<sub>Orbit sample project · Local scan · No model or cloud account required</sub>
 
 </div>
 
-## Nereden başlamalıyım?
+## Where should I start?
 
-| Hedef | İlk adım | Gerekenler |
+| Goal | First step | Requirements |
 | --- | --- | --- |
-| Bir klasörün içeriğini özetlemek | **Projeyi tara** | Windows x64 |
-| Kod inceletmek veya düzenletmek | `/plan` ile kapsamı belirleyin | Bağlı model |
-| Masaüstündeki işi terminalden sürdürmek | Aynı klasörde `gcu` ve ardından `/takeover` | Çalışan görev |
-| Google Cloud’da model çalıştırmak | **GPU yönetimi → Fiyat ve süre** | Faturalandırması açık proje, uygun kota ve stok |
+| See what’s in a folder | Select **Projeyi tara** (Scan project) | Windows x64 |
+| Review or edit code | Outline the task with `/plan` | A connected model |
+| Continue a desktop task in the terminal | Open `gcu` in the same folder and enter `/takeover` | A running task |
+| Run a model on Google Cloud | Open **GPU yönetimi → Fiyat ve süre** (GPU management → Price and duration) | A project with billing enabled, sufficient quota and available capacity |
 
 > [!WARNING]
-> GCodeUltra ücretsiz bir topluluk projesidir. **Bulut kaynakları ücret oluşturabilir.** Kredi koruması açıkken de kartınızdan ücret çekilebilir. Bu ön sürümde gerçek GPU kurulumu, bağlantı kesintisinde silme ve kalıcı depolama uçtan uca doğrulanmadı.
+> GCodeUltra is a free community project. **Google Cloud resources can incur charges even with credit protection enabled.** GPU provisioning, cleanup after a disconnect and persistent storage still need end-to-end testing on live infrastructure.
 
+<a id="install"></a>
 <a id="kurulum"></a>
-## Kurulum
+## Installation
 
-### 1. Windows paketini indirin
+The desktop interface and screenshots are in Turkish. This guide includes the labels you’ll see in the app.
 
-[Kurulum dosyasını](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/GCodeUltra-Setup.exe) ve [SHA256SUMS.txt listesini](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/SHA256SUMS.txt) aynı klasöre kaydedin. Hazır paketi kullanmak için ayrıca Python veya Git Bash kurmanız gerekmez.
+### 1. Download the Windows installer
 
-### 2. Dosyayı doğrulayın
+Save [GCodeUltra-Setup.exe](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/GCodeUltra-Setup.exe) and [SHA256SUMS.txt](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/SHA256SUMS.txt) in the same folder. The installer includes the Python runtime. Git Bash is optional.
 
-Kurulum dosyası **dijital imzasızdır**. İndirme klasöründe PowerShell açıp aşağıdaki kontrolü çalıştırın.
+### 2. Verify the download
+
+The installer is **unsigned**. Open PowerShell in the download folder and compare the installer’s SHA-256 hash with the published checksum.
 
 ```powershell
 $hash = (Get-FileHash .\GCodeUltra-Setup.exe -Algorithm SHA256).Hash
 $listed = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match '  GCodeUltra-Setup\.exe$' }
-if ($listed -ne "$hash  GCodeUltra-Setup.exe") { throw "Dosya doğrulanamadı. Kurulumu durdurun." }
-"SHA-256 eşleşti."
+if ($listed -ne "$hash  GCodeUltra-Setup.exe") { throw "Checksum mismatch. Do not install." }
+"SHA-256 verified."
 ```
 
-### 3. Kurup ilk projeyi açın
+### 3. Install and open your first project
 
-1. Eşleşme mesajını gördükten sonra `GCodeUltra-Setup.exe` dosyasını çalıştırın ve kurulum sihirbazını tamamlayın.
-2. Başlat menüsünden **GCodeUltra** uygulamasını açın.
-3. Sol üstte **Proje seç** düğmesine basın. İlk deneme için güvendiğiniz küçük bir klasör seçin.
-4. **Projeyi tara** düğmesine basın. Dosya sayısını, toplam boyutu ve uzantı dağılımını görmelisiniz. Bu işlem GPU başlatmaz.
+1. Once you see `SHA-256 verified.`, run `GCodeUltra-Setup.exe` and follow the setup wizard.
+2. Open **GCodeUltra** from the Windows Start menu.
+3. Select **Proje seç** (Choose project) in the upper left. Start with a small folder you trust.
+4. Select **Projeyi tara** (Scan project). You should see a file count, total size and a breakdown by extension. This scan runs locally without starting a GPU.
 
 <details>
-<summary>Masaüstü görünümünü aç</summary>
+<summary>View the desktop workspace</summary>
 
-![Örnek proje seçilmişken sohbet, yerel tarama ve izin modu](docs/images/workspace.png)
+![Project chat with the local scan shortcut and permission selector](docs/images/workspace.png)
 
 </details>
 
-### 4. Terminalden deneyin
+### 4. Try the terminal
 
-Aynı proje klasöründe **yeni bir PowerShell veya Git Bash** açın.
+Open a **new PowerShell or Git Bash window** in the same project folder.
 
 ```powershell
 gcu --version
@@ -74,104 +79,107 @@ gcu scan
 gcu
 ```
 
-İlk komut `GCodeUltra 1.0.0` yazdırır. İkinci komut yerel taramayı çalıştırır. Üçüncü komut etkileşimli oturumu açar. Burada `/help` ile komut listesini görebilirsiniz.
+The first command prints `GCodeUltra 1.0.0`. The second runs a local scan. The third opens an interactive session. Enter `/help` to list the available commands.
 
+<a id="cloud"></a>
 <a id="bulut"></a>
-## Google Cloud’a bağlanma
+## Connect to Google Cloud
 
-Yerel tarama için bu bölümü atlayabilirsiniz. Mevcut bir model tüneliniz varsa önce `gcu status` ile bağlantıyı kontrol edin.
+Skip this section for local scans. If you already have a model tunnel, run `gcu status` to check the connection first.
 
-### 1. Hesap ve proje
+### 1. Connect your account and project
 
-Google Chrome ve Windows OpenSSH istemcisi gerekir. **Google Cloud → Google ile giriş** üzerinden oturum açın. Google Cloud CLI eksikse uygulama kurulum için onay ister.
+You’ll need Google Chrome and the Windows OpenSSH client. Open **Google Cloud → Google ile giriş** (Sign in with Google). If the Google Cloud CLI is missing, GCodeUltra asks before installing it.
 
-1. **Projeleri listele** ile hesabınızdaki projeleri bulun. Proje kimliğini ve varsayılan konumu kontrol edin.
-2. **Projeyi bağla** ve ardından **Durumu doğrula** düğmelerini kullanın. Yeni proje, faturalandırma bağlantısı ve API etkinleştirme adımlarındaki onayları ayrı ayrı okuyun.
-3. Kredi kullanacaksanız **Kredi ekranını bağla** ile açılan ayrı Chrome profilinde doğru hesaba giriş yapın. **Yenile** ile bakiyeyi kontrol edin. Uygulama yalnızca *Welcome credit* satırını okur. Seçtiğiniz hizmetin kredi kapsamını ayrıca kontrol edin.
+1. Select **Projeleri listele** (List projects). Check the project ID and default zone.
+2. Select **Projeyi bağla** (Connect project), then **Durumu doğrula** (Verify status). Review each request to create a project, link billing or enable APIs.
+3. To check your promotional credit, select **Kredi ekranını bağla** (Connect credit page). Sign in with the correct account in the separate Chrome profile, then select **Yenile** (Refresh). GCodeUltra reads only the *Welcome credit* entry. Check whether your chosen services qualify for that credit.
 
-![Google Cloud proje bağlantısı ve Welcome Credit doğrulama alanları](docs/images/cloud.png)
+![Google Cloud project connection and Welcome Credit verification](docs/images/cloud.png)
 
-### 2. GPU ve modeli birlikte seçin
+### 2. Choose a GPU and model
 
-**Model kütüphanesi** ekranında önce ekran kartını, ardından modeli seçin. İlk denemede bağlamı **Otomatik**, depolamayı **Geçici disk** olarak bırakın. Seçim bir sonraki oturuma uygulanır.
+In **Model kütüphanesi** (Model library), choose the GPU first, then the model. For your first session, leave the context length on **Otomatik** (Automatic) and storage on **Geçici disk** (Temporary disk). Changes apply to the next session.
 
-![G4, L4 ve A100 profillerinde model, bağlam ve tahmini VRAM kullanımının değişimi](docs/images/profiles.gif)
+![Switching between G4, L4 and A100 profiles changes the model, context length and estimated VRAM](docs/images/profiles.gif)
 
-Bellek tahmini kart kapasitesini aşıyorsa daha küçük bir model veya daha kısa bağlam deneyin. `/matrix` ile çalıştırıcı desteğini, `/vram g96 q2-q4_k_m` ile bellek tahminini inceleyin. Model ağırlıkları kurulum paketinde bulunmaz.
+If the memory estimate exceeds the GPU’s capacity, try a smaller model or a shorter context. Use `/matrix` to check runtime support and `/vram g96 q2-q4_k_m` for a sample memory estimate. The installer does not include model weights.
 
 <details>
-<summary>Model kütüphanesi ve Hugging Face ekranını aç</summary>
+<summary>View the model library and Hugging Face controls</summary>
 
-![Hugging Face alanı ve hazır Qwen modellerinin listesi](docs/images/models.png)
+![Hugging Face repository field and built-in Qwen profiles](docs/images/models.png)
 
 </details>
 
-### 3. Önce fiyatı görün
+### 3. Preview the cost
 
-**GPU yönetimi** sayfasında konum, süre, para birimi ve korunacak rezervi seçin. **Fiyat ve süre** yalnızca tahmin üretir. Otomatik fiyat hesabına %20 pay eklenir. Trafik, vergi ve kalıcı depolama ayrıca ücretlendirilebilir.
+In **GPU yönetimi** (GPU management), choose a location, duration, currency and credit reserve. Select **Fiyat ve süre** (Price and duration) to preview the estimate without starting a VM. Automatic pricing includes a 20% buffer. Network traffic, taxes and persistent storage can add to your bill.
 
-![GPU yönetiminde Spot oturum seçenekleri, rezerv, SSH bağlantısı ve silme düğmesi](docs/images/gpu.png)
+![GPU controls for Spot pricing, credit reserve, SSH and resource deletion](docs/images/gpu.png)
 
-### 4. Oturumu başlatın ve bağlanın
+### 4. Start a session and connect
 
-Maliyeti ve veri konumunu kabul ediyorsanız **Korumalı başlat** seçeneğini kullanın. **Durum** ekranından kurulumu izleyin. Model hazır olduğunda **SSH bağlan** düğmesine basın ve proje sohbetine dönün. İlk göreviniz için salt okunur bir plan isteyebilirsiniz.
+If you accept the estimated cost and processing location, select **Korumalı başlat** (Start with credit protection). Follow setup under **Durum** (Status). Once the model is ready, select **SSH bağlan** (Connect via SSH) and return to project chat. Try a read-only task first.
 
 ```text
-/plan Bu projede testler nasıl çalışıyor? Eksik testleri dosya adlarıyla listele.
+/plan How do I run this project’s tests? Identify gaps in coverage and list the relevant files.
 ```
 
-### 5. İşiniz bitince kaynakları kontrol edin
+### 5. Check your resources when you finish
 
-**Aramayı durdur** yeni denemeleri keser. Gönderilmiş bir istek yine de tamamlanabilir. **Durum** ekranını kontrol edin. Açılmış sunucuyu kaldırmak için **VM ve diski sil** seçeneğini kullanın.
+**Aramayı durdur** (Stop search) stops new attempts. An outstanding request may still succeed. Check **Durum** (Status). To remove a provisioned VM and its temporary disk, select **VM ve diski sil** or run these commands in a terminal.
 
 ```powershell
 gcu cloud session
 gcu cloud stop
 ```
 
-`SIL` onayından önce sunucu adını kontrol edin. Sonrasında [VM listesinden](https://console.cloud.google.com/compute/instances) ve [disk listesinden](https://console.cloud.google.com/compute/disks) sonucu doğrulayın. Pencereyi kapatmak kaynakları silmez. Kalıcı diskler ve Cloud Storage nesneleri ayrı yönetilir.
+Check the VM name before typing `SIL` to confirm deletion. Verify the result in Google Cloud’s [VM list](https://console.cloud.google.com/compute/instances) and [disk list](https://console.cloud.google.com/compute/disks). Closing the window alone leaves resources running. Manage persistent disks and Cloud Storage objects separately.
 
-[Spot araması, kredi sınırları ve depolama rehberi →](docs/operations.md)
+[Spot search, credit limits and storage guide (Turkish) →](docs/operations.md)
 
+<a id="commands"></a>
 <a id="komutlar"></a>
-## Günlük kullanım
+## Everyday commands
 
-PowerShell’de `gcu` yazarak sohbeti açın. Aşağıdaki komutları sohbet satırına girin.
+Run `gcu` in your project folder, then enter these commands at the chat prompt.
 
-| Komut | İşlev |
+| Command | What it does |
 | --- | --- |
-| `/manual` · `/auto` · `/handsfree` | Proje izinlerini değiştirir. Varsayılan mod Auto’dur. |
-| `/plan hedef` · `/grill-me hedef` | Plan çıkarır veya gereksinimleri sorularla netleştirir. |
-| `/agent görev` · `/go` | Bir görevi yürütür veya önceki planı uygular. |
-| `/team hedef` | Geliştirme, test önerileri ve inceleme için alt ajanları çalıştırır. |
-| `/review src/main.py` | Dosyayı iki ayrı bakış açısından inceler. |
-| `/web konu` | Proje bağlamında araştırma yapar. Normal ajan görevlerinde de otomatik araştırma yapılabilir. |
-| `/tasks` · `/attach` · `/takeover` | Terminalde görevleri listeler, canlı izler veya kontrolü devralır. |
-| `/resume` · `/continue` | Eski bir oturumu açar veya yarım kalan görevi sürdürür. |
-| `/git diff` · `/undo` | Farkları gösterir veya son kayıtlı dosya düzenlemesini geri alır. |
+| `/manual` · `/auto` · `/handsfree` | Set project permissions. Auto is the default. |
+| `/plan goal` · `/grill-me goal` | Draft a plan or clarify requirements through questions. |
+| `/agent task` · `/go` | Run a task or implement the previous plan. |
+| `/team goal` | Assign development, test proposals and review to separate agents. |
+| `/review src/main.py` | Get two independent reviews of a file. |
+| `/web topic` | Research a topic in project context. The agent can also search during regular tasks. |
+| `/tasks` · `/attach` · `/takeover` | List tasks, watch a running task or take control from the terminal. |
+| `/resume` · `/continue` | Open a saved session or continue an interrupted task. |
+| `/git diff` · `/undo` | Inspect changes or restore the last backed-up file edit. |
 
 > [!TIP]
-> İlk görevde `/manual` kullanın. `/handsfree` seçimi proje için kalıcıdır. Komutlar Windows hesabınızın yetkileriyle çalışır. `/undo` terminal komutlarının yan etkilerini geri alamaz.
+> Start with `/manual`. The `/handsfree` setting persists for the project. Commands run with your Windows account’s permissions. `/undo` cannot reverse the side effects of terminal commands.
 
-### Veri gizliliği
+### Data and privacy
 
-Yerel tarama dosya istatistiklerini bilgisayarda hesaplar. Ajan çalışırken görev metni, okunan dosya içerikleri ve araç çıktıları bağlı modele gidebilir. Web aramasında sorgular arama hizmetine iletilir. Gizli anahtarları ve özel bağlantıları görevlerden uzak tutun.
+Local scans calculate file statistics on your computer. Agent tasks may send prompts, file contents and tool output to the connected model. Web searches send queries to the search provider. Keep credentials and private URLs out of your prompts and project files.
 
-Oturum verileri `%LOCALAPPDATA%\GCodeUltra` altında saklanır. Windows DPAPI görev komutlarını ve çıktılarını korur. Proje yolları, zamanlar ve durum bilgileri açık kalır.
+Session data lives under `%LOCALAPPDATA%\GCodeUltra`. Windows DPAPI protects task commands and output. Project paths, timestamps and status fields remain readable.
 
+<a id="help"></a>
 <a id="yardim"></a>
-## Sorun giderme
+## Troubleshooting
 
-| Belirti | Kontrol |
+| Symptom | What to check |
 | --- | --- |
-| `gcu` bulunamadı | Terminali yeniden açın. Varsayılan kurulumda PowerShell’den `& "$env:LOCALAPPDATA\Programs\GCodeUltra\gcu.exe" --version` komutunu deneyin. |
-| Tünel çevrimdışı | `gcu cloud session` ile durumu kontrol edin. Model hazırsa `gcu cloud connect` ve ardından `gcu status` çalıştırın. |
-| Kredi okunamıyor | Ayrı Chrome profilindeki hesabı ve faturalandırma projesini kontrol edin. Bakiyeyi doğrulamadan ücretli moda geçmeyin. |
-| Spot kapasitesi bulunamıyor | Aramayı durdurmak için ayrı bir terminalde `gcu cloud cancel` çalıştırın. Ardından oturum durumuna bakın. |
+| `gcu` is unavailable | Reopen the terminal. For a default installation, try `& "$env:LOCALAPPDATA\Programs\GCodeUltra\gcu.exe" --version` in PowerShell. |
+| The tunnel is offline | Run `gcu cloud session`. Once the model is ready, run `gcu cloud connect` followed by `gcu status`. |
+| The credit check fails | Check the account in the separate Chrome profile and the project’s billing account. Verify the balance before switching to paid mode. |
+| No Spot capacity is available | Run `gcu cloud cancel` in another terminal, then check session status for outstanding requests. |
 
-## Geliştiriciler için
+## Development
 
-Windows x64 ve Python 3.12 ile depoyu klonladığınız klasörde çalıştırın.
+On Windows x64 with Python 3.12, run these commands from the cloned repository.
 
 ```powershell
 python -m venv .venv
@@ -181,8 +189,8 @@ python -m venv .venv
 .\.venv\Scripts\python.exe desktop.py
 ```
 
-[Katkı rehberi](CONTRIBUTING.md) · [Güvenlik bildirimi](SECURITY.md) · [Kaldırma](docs/UNINSTALL.md) · [Paketleme ve gelişmiş kullanım](docs/operations.md)
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Uninstalling](docs/UNINSTALL.md) · [Packaging and advanced usage](docs/operations.md) — these guides are in Turkish.
 
-## Lisans ve atıf
+## License and attribution
 
-GCodeUltra, [HacxGPT-CLI](https://github.com/HacxGPT-Official/HacxGPT-CLI) tabanlı bileşenler içerir. Uyarlamalar [CC BY-NC-SA 4.0](LICENSE) kapsamında ticari olmayan kullanım için paylaşılır. [Özgün lisans](third_party/HacxGPT-LICENSE.txt) ve [üçüncü taraf bildirimleri](third_party/) depoda bulunur. Model lisanslarını kullanımdan önce ayrıca inceleyin.
+GCodeUltra includes components adapted from [HacxGPT-CLI](https://github.com/HacxGPT-Official/HacxGPT-CLI). The adaptations are shared for noncommercial use under [CC BY-NC-SA 4.0](LICENSE). See the [original license](third_party/HacxGPT-LICENSE.txt) and [third-party notices](third_party/). Check each model’s license before use.

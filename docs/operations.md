@@ -1,6 +1,6 @@
 # GCodeUltra · Gelişmiş kullanım
 
-[Kuruluma dön](../README.md)
+[Kuruluma dön](../README.tr.md#kurulum)
 
 > Bu ön sürümde bulut akışları yerel benzetimlerle sınandı. Kredi koruması harcama sınırı sağlamaz.
 
