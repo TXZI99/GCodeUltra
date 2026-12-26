@@ -72,7 +72,8 @@ class Tests(unittest.TestCase):
         stack.enter_context(redirect_stdout(StringIO()))
         for lib, names in [
             (cloud, ("HOME", "STATE")),
-            (guard, ("HOME", "ACTIVE", "LEDGER", "LOG")),
+            (guard, ("HOME", "ACTIVE", "LEDGER", "LOG", "HEARTBEAT", "STOP_AFTER_TASK", "CANCEL")),
+            (guard.storage.core, ("HOME",)),
         ]:
             for n in names:
                 stack.enter_context(
