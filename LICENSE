@@ -1,0 +1,23 @@
+# GCodeUltra Lisans ve Atıf
+
+Bu proje, [HacxGPT-CLI](https://github.com/HacxGPT-Official/HacxGPT-CLI) kodlama ajanından uyarlanan bileşenler içerdiği için **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)** lisansı altında ticari amaç olmadan paylaşılmaktadır.
+
+Tam lisans metni: [third_party/HacxGPT-LICENSE.txt](third_party/HacxGPT-LICENSE.txt)  
+Resmî metin: https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+## Kaynak Projeye Atıf ve Yapılan Değişiklikler
+
+- **Kaynak proje:** HacxGPT-CLI (`CC BY-NC-SA 4.0`)
+- **Yapılan değişiklikler:**
+  - Windows için bağımsız PySide6 masaüstü arayüzü ve `gcu` terminal istemcisi
+  - Ortak DPAPI korumalı yerel arka plan servisi, canlı izleme ve devralma
+  - Proje bazında kalıcı izin modları (`Auto`, `Manual`, `Handsfree`) ve dosya kilidi
+  - Google Cloud Spot GPU yönetimi, kredi koruması, bağlantı kopma watchdog’u ve kalıcı model depolama
+  - Çok ajanlı paralel geliştirme, tek GPU görev kuyruğu ve 3 yönlü akıllı dosya birleştirme
+  - Proje hafızası, görev panosu, özel komutlar, Git farkları ve MCP istemcisi
+
+## Üçüncü Taraf Bileşenler
+
+- **Qt / PySide6:** Değiştirilmemiş dinamik kütüphaneler olarak LGPLv3 / GPLv3 koşullarıyla kullanılır ([third_party/LGPLv3.txt](third_party/LGPLv3.txt), [third_party/GPLv3.txt](third_party/GPLv3.txt)).
+- Diğer Python bağımlılıklarının lisans ve bildirim metinleri `third_party/` klasöründe yer alır.
+- Model ağırlıkları Windows kurulum paketine dahil edilmez; kullanıcı kendi seçtiği Hugging Face modellerinin lisans koşullarından sorumludur.

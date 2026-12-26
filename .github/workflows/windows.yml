@@ -1,0 +1,24 @@
+name: GCU Windows checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.lock
+      - run: python -X utf8 -m unittest discover -s tests
+      - run: python desktop.py --self-test
+      - run: python -m PyInstaller --noconfirm GCodeUltra.spec
+      - run: |
+          & .\dist\GCodeUltra\gcu.exe --version
+          if ($LASTEXITCODE) { exit 1 }
+          $test = Start-Process -FilePath (Resolve-Path dist/GCodeUltra/GCodeUltra.exe) -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru
+          exit $test.ExitCode
