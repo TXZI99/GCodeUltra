@@ -1,83 +1,188 @@
-# GCU · GCodeUltra
+<div align="center">
 
-Windows için masaüstü ve terminal uygulaması · **1.0.0**. Bulut oturumları gerçek ücret doğurabilir. Karttan çekim olmayacağı garanti edilemez. Kurulum dosyası (`GCodeUltra-Setup.exe`) şu anda **dijital imzasızdır**; kurulum öncesi `SHA256SUMS.txt` doğrulaması önerilir.
+<img src="docs/images/mark.png" alt="" width="68">
 
-## İlk çalışma
+# GCodeUltra
 
-1. Kurulumdan sonra Başlat menüsünden GCodeUltra'yı açın veya yeni bir terminalde proje klasörüne geçip `gcu` çalıştırın. PATH çakışırsa kurulum klasöründeki `gcu.exe` dosyasını tam yoluyla çağırın.
-2. **Proje seç** ile güvendiğiniz bir proje açın. **Projeyi tara** veya `gcu scan` dosya adlarını ve boyutlarını yerel olarak inceler. **Model kütüphanesi** yalnızca herkese açık Hugging Face bilgilerini sorgular. **Maliyet hesabı** son okunan bakiye ve profilin fiyat önizlemesiyle açılır. Sıfır rezerv yalnızca senaryo hesabında kullanılabilir.
-3. Model için mevcut güvenilir G4 tünelini kullanın veya aşağıdaki kurulumu izleyin. `gcu status` yerel 18100 portundaki modeli denetler.
+**Windows için masaüstü ve terminalde çalışan kodlama asistanı**
 
-## Sohbet animasyonu
+Projeyi masaüstünde açın, görevi terminalden devralın. Modeli ve GPU’yu aynı uygulamadan yönetin.
 
-Karşılama ekranındaki dalga fare hareketine tepki verir. Sohbet başladığında mesaj alanının üzerine küçülür. Ajan isteği sürerken hızlanıp mora döner ve işlem sona erdiğinde sakinleşir. Hareket, görev durumunu gösterir. Modelin iç işlem aşamalarını ölçmez. Başka bir sekmeye geçmek veya pencereyi küçültmek animasyonu duraklatır. Yeni sohbet açmak dalgayı karşılama ekranına döndürür.
+[![Windows testleri](https://github.com/TXZI99/GCodeUltra/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/TXZI99/GCodeUltra/actions/workflows/windows.yml)
+[![Sürüm](https://img.shields.io/badge/v1.0.0-%C3%B6n_s%C3%BCr%C3%BCm-45d6bf?style=flat-square)](https://github.com/TXZI99/GCodeUltra/releases/tag/v1.0.0)
+[![Lisans](https://img.shields.io/badge/Lisans-CC_BY--NC--SA_4.0-475569?style=flat-square)](LICENSE)
 
-## Model ve GPU seçimi
+**[Windows x64 için indir](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/GCodeUltra-Setup.exe)** · [Kurulum](#kurulum) · [Bulut bağlantısı](#bulut) · [Komutlar](#komutlar) · [Sorun giderme](#yardim)
 
-**Model kütüphanesi** ve **GPU yönetimi** aynı seçimi kullanır. Seçim bir sonraki başlatma için kaydedilir. Çalışan VM değiştirilmez. SSH bağlandıktan sonra proje sohbeti tüneldeki modeli kullanır. Bağlantı kesilirse taslak korunur. Enter gönderir, Shift+Enter yeni satır açar.
+![GCodeUltra, Orbit projesinde /scan ile iki Python dosyası ve bir Markdown dosyasını yerel olarak sayıyor](docs/images/scan.gif)
 
-- G4 96 GB için Maya ve Qwen, diğer kartlar için belleğe göre Qwen profilleri sunulur. Paylaşımlı G4 12/24/48 GB, bağlı konumda elle fiyat ve vGPU hizmet hesabı onayı ister. T4, L4, A100 40/80 ve H100 80 GB için donanım ve fiyat profilleri deneysel. Stok, kota, sürücü ve model uyumluluğu değişebilir.
-- Bir Hugging Face deposunu inceleyip tek parçalı GGUF seçin. Sürüm ve SHA-256 doğrulanabilir olmalı. Ağırlıklar VRAM'in %82'sini geçmemelidir. Bu eşik bağlamın sığacağını garanti etmez. Ajan araç desteği modele bağlıdır. Model lisansını kontrol edin.
-- CLI için varsayılan profil `g96/maya`. Örneğin `gcu cloud preview 0 TRY auto 2000 profile=l4/q2-q4_k_m`. Başlatma komutunda profil en sona gelir.
-- CLI ve uygulama son bakiye, fiyat ve durum bilgilerini yerelde paylaşır. Görüntülenen zaman son sorguya aittir. Önbellek başlatma yetkisi sağlamaz. Maliyet ekranındaki canlı fiyat sorgusu GPU ekranındaki seçimi ve rezervi kullanır.
+<sub>Orbit örnek projesi · Yerel tarama · Model veya bulut hesabı gerekmez</sub>
 
-## Google Cloud ve kredi koruması
+</div>
 
-1. **Google Cloud** sayfasında hesabı bağlayın. `gcu cloud login` eksik SDK için onaylı kurulumu ve tarayıcıda girişi başlatır. Mevcut hesap varsa `gcu cloud projects` yeterli. Google Chrome ve Windows OpenSSH gerekir.
-2. `gcu cloud setup PROJE us-central1-b` seçili projeyi denetler. Yeni proje için setup yerine create kullanın. Proje oluşturma, mevcut faturalandırma hesabını bağlama ve Compute API etkinleştirme ayrı onay gerektirir. `gcu cloud status` bölgeyi denetler. Kota veya stok garanti edilmez.
-3. `gcu cloud credit` ile ayrı Chrome profilinde Google hesabına giriş yapın. `gcu cloud check` bağlı hesabın Welcome credit satırını okur. Sayfa değişirse veya oturum kapanırsa okuma başarısız olabilir. Diğer promosyonlar hesaba katılmaz.
-4. **GPU yönetimi → Fiyat ve süre** veya `gcu cloud preview 0 TRY auto 2000` sunucu açmadan hesaplar. 0 krediye göre süreyi, 2000 ise korunacak bakiyeyi belirtir. Saatlik gideri boş bırakınca GCU, projenin desteklediği tüm bölgelerde seçilen makine için [Google Cloud Pricing API](https://docs.cloud.google.com/billing/docs/how-to/get-pricing-information-api) üzerinden güncel liste fiyatlarını alır. Eksik ürün kodlu bölgeler atlanır. GPU, vCPU, RAM, disk, varsa yerel SSD ve IPv4 toplamına %20 tahmin payı eklenir. Ağ trafiği, vergi ve özel sözleşme fiyatları hesaplanmaz. Saatlik gideri elle doldurursanız doğrudan o rakam kullanılır.
-5. Yalnız ücret riskini kabul ediyorsanız **Korumalı başlat** seçin. CLI biçimi `gcu cloud start DAKİKA TRY SAATLİK REZERV wait`. Varsayılan profil G4 Spot 96 GB, Maya ve 260 GB geçici disk kullanır. Kurulum süreye dahildir. Örnek komut `gcu cloud start 0 TRY auto 2000 wait`. Otomatik süre yalnız korumalı kullanımda açılır. Ücretli seçenek açık bir dakika değeri gerektirir. Kapsamı kullanıcı doğrular. Kredi okuması tek başına bu giderlerin krediden düşeceğini kanıtlamaz. Ücretli seçenek yalnız ilgili oturum için kredi denetimini kapatır.
-6. `gcu cloud session` günlük ve durumu gösterir. Model hazır olduğunda `gcu cloud connect` SSH tünelini açar. `gcu cloud stop` ve SIL onayıyla bu GCU oturumunun VM ve geçici diskini silin. Sonucu Cloud Console üzerinden de denetleyin. Eski G4 başlatıcısı ayrı çalışır.
+## Nereden başlamalıyım?
 
-### Otomatik bölge araması
+| Hedef | İlk adım | Gerekenler |
+| --- | --- | --- |
+| Bir klasörün içeriğini özetlemek | **Projeyi tara** | Windows x64 |
+| Kod inceletmek veya düzenletmek | `/plan` ile kapsamı belirleyin | Bağlı model |
+| Masaüstündeki işi terminalden sürdürmek | Aynı klasörde `gcu` ve ardından `/takeover` | Çalışan görev |
+| Google Cloud’da model çalıştırmak | **GPU yönetimi → Fiyat ve süre** | Faturalandırması açık proje, uygun kota ve stok |
 
-En ucuz bölge seçiliyken (terminalde `auto`) önizleme tüm fiyatları sıralar ve en ucuz konumun süresini gösterir. Fiyat, stok garantisi vermez. Başlatma onayı tüm aday bölgeleri kapsar. Veri farklı ülkelerde işlenebilir. Yalnız bağlı konumu seçmek için terminalde `auto` yerine `local` yazın veya elle saatlik tutar girin.
+> [!WARNING]
+> GCodeUltra ücretsiz bir topluluk projesidir. **Bulut kaynakları ücret oluşturabilir.** Kredi koruması açıkken de kartınızdan ücret çekilebilir. Bu ön sürümde gerçek GPU kurulumu, bağlantı kesintisinde silme ve kalıcı depolama uçtan uca doğrulanmadı.
 
-GCU önce en düşük toplam fiyatlı bölgedeki konumları dener. Her konum için krediyle çalışabilecek süreyi yeniden hesaplar. Fiyatı eksik bölgeleri atlar. İlk başarılı VM isteğinde durur. Kapasite veya kota hatası kesinleşir ve VM ile disk görünmezse sıradakine geçer. Belirsiz istekte yeni VM açmaz. Tüm uygun konumlar doluysa 60 saniye bekleyip fiyatları yeniler. Başlangıçta onaylanan en yüksek saatlik tahmin aşılmaz. Uzun aramalarda fiyatlar beş dakika sonra yeniden sorgulanır.
+<a id="kurulum"></a>
+## Kurulum
 
-**Aramayı durdur** veya başka terminalde `gcu cloud cancel` ile yeni denemeleri durdurun. Gönderilmiş istek tamamlanabilir. `gcu cloud session` ile kontrol edin. Açılmış oturumu silmek için `gcu cloud stop` kullanın.
+### 1. Windows paketini indirin
 
-Korumalı modda ilk doğrulama zorunludur. Yerel izleyici yaklaşık 5 dakikada bir bakiyeyi ve otomatik modda fiyatları tekrar okur. Fiyat düşüşünde baştaki süre uzamaz. Güncel tahmin kalan süreyi karşılamazsa erkenden silmeyi dener. Otomatik fiyat veya kredi ilk başta okunamazsa korumalı oturum açılmaz. Rezerv yetersizse silmeyi dener. Okuma kesilince wait 10 dakika bekler, immediate hemen silmeyi dener, estimate süre sınırına kadar tahminle devam eder. Gecikmiş raporlar için önceki oturum tahminleri 48 saat ek rezerv sayılır. Bu yüzden kullanılabilir süre düşük görünebilir.
+[Kurulum dosyasını](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/GCodeUltra-Setup.exe) ve [SHA256SUMS.txt listesini](https://github.com/TXZI99/GCodeUltra/releases/download/v1.0.0/SHA256SUMS.txt) aynı klasöre kaydedin. Hazır paketi kullanmak için ayrıca Python veya Git Bash kurmanız gerekmez.
 
-Bilgisayar kapalıyken yerel kontroller çalışmaz. VM isteğine başlangıçta hesaplanan [Google Cloud süre sınırı](https://docs.cloud.google.com/compute/docs/instances/limit-vm-runtime) ve silme eylemi eklenir. Süre, kullanılabilir kredi eksi rezerv ve bekleyen giderler üzerinden tam dakikaya aşağı yuvarlanır. Kredi bitiş tarihi için güvenlik payı ve Google Cloud’un 120 günlük teknik üst sınırı uygulanır. Oturum kendiliğinden uzatılmaz. VM ve disk kaybolduğunda erken kapanan oturumun tahmini gideri geçen dakikalar üzerinden yeniden hesaplanır. Bağlantı kopunca anında kapanma garantisi yoktur. Veri kaybını önlemek için geçici diskte kalıcı iş saklamayın.
+### 2. Dosyayı doğrulayın
 
-## Komutlar
+Kurulum dosyası **dijital imzasızdır**. İndirme klasöründe PowerShell açıp aşağıdaki kontrolü çalıştırın.
 
-- `/plan hedef` ile proje incelemesi, `/agent görev` ile düzenleme, `/review src/main.py` ile iki salt okunur inceleme ve birleşik rapor. İnceleme test çalıştırmaz.
-- `/history`, `/resume`, `/resume 1`, `/continue`, `/new`. Son kayıt proje bazında paylaşılır. Aktif bir komut sürerken diğer arayüzden ikinci komut engellenir. İşlem tamamlanınca veya kesilince görev devralınabilir. Canlı ekran yansıtma yoktur.
-- `/manual`, `/auto`, `/handsfree`. Varsayılan Auto düşük riskli düzenlemeleri uygulayabilir. Manual dosya değişikliği ve terminal işlemleri öncesinde sorar. Handsfree seçili proje için kalıcıdır. Yerel betikler hesabınızın erişebildiği diğer dosyalara da erişebilir. Yalnız güvendiğiniz projelerde kullanın.
-- `/undo` son kayıtlı dosya değişikliğini geri alır. Betiklerin yan etkilerini geri almaz. Kullanıcı değişikliği varsa üzerine yazmak yerine durur. Önce projenizi yedekleyin.
-- `/web` veya `/web ihtiyacın olan ne varsa araştır` seçili projenin dosya örneklerini, proje geçmişini ve etkin oturumun son dört konuşmasını dikkate alır. Model dosya okuyabilir ve birden fazla teknik sorgu yapabilir. Konu belirsizse açıklama isteyebilir. Bu mod dosya değiştiremez ve terminal komutu çalıştıramaz. Bulgular proje geçmişine eklenir.
-- `/web Unity Rigidbody2D çarpışma ayarlarını incele` gibi bir istekle konuyu daraltın. `/web https://...` veya `/web site:...` ile doğrudan bir kaynağa yönelin. Web için Google Chrome ve bağlı model gerekir. Normal ajan görevinde `/web` yazmanız gerekmez. Bir görev verin, örneğin “Projeyi güncel SDK sürümüne uyarla ve test et.” Ajan kendisi sorgu yapabilir. Ayrıca güncel sürüm veya doküman ihtiyacı, bağımlılık hatası, tekrarlayan başarısız komutlar ve bazı belirsizlik ifadelerinde model ek bir araştırma değerlendirmesi yapar. Yeni bir kaynak bulursa önerdiği işlemi yeniden değerlendirir. Yalnız istenen düzenlemeler proje izinlerine göre uygulanır. Otomatik arama istemiyorsanız göreve “internete çıkma” ekleyin. Bu seçenek ajanın web aracını kapatır. Terminal programlarının ağ erişimini engellemez. Plan veya görüşme modundan uygulamaya geçmek için `/agent` kullanın. Arama terimleri arama hizmetine, kaynak özetleri ve görev için okunan içerikler modele gider. Gizli bilgi süzgeçleri eksiksiz değildir. Hassas depoları ve gizli bağlantıları kullanmayın.
+```powershell
+$hash = (Get-FileHash .\GCodeUltra-Setup.exe -Algorithm SHA256).Hash
+$listed = Get-Content .\SHA256SUMS.txt | Where-Object { $_ -match '  GCodeUltra-Setup\.exe$' }
+if ($listed -ne "$hash  GCodeUltra-Setup.exe") { throw "Dosya doğrulanamadı. Kurulumu durdurun." }
+"SHA-256 eşleşti."
+```
 
-## Sınırlar ve Özellik Özeti (`1.0.0`)
+### 3. Kurup ilk projeyi açın
 
-- **Sunucu ve kredi koruması:** Varsayılan 15 dk (ayarlardan 1–1440 dk) bağlantı kesintisi zamanlayıcısı, sunucu tarafı watchdog, son pencere kapanış diyaloğu, görev bitince otomatik kapatma ve tek oturumluk ücretli onay.
-- **Tam masaüstü-terminal senkronizasyonu:** DPAPI korumalı ortak yerel arka plan servisi (`gcu --daemon`), `/attach` canlı izleme, `/takeover` devralma ve `/tasks` geçmişi.
-- **Model ve GPU yönetimi:** 4 çalıştırıcı (`llama.cpp`, `Project Maya`, `ExLlamaV3`, `vLLM`), bağlam / KV önbellek / GPU katmanı / speculative decoding ayarları, `/vram` bellek planlayıcı ve `/matrix` doğrulama tablosu.
-- **Kalıcı model depolama:** Geçici disk, Ekonomik Cloud Storage (`gcs`) ve Hızlı Persistent Disk (`pd`), depolama bütçesi, onaylı temizlik ve akıllı bölge önceliği (`/storage`).
-- **Çok ajanlı kodlama ve geliştirici araçları:** İzole çalışma alanlarında `/team` paralel alt ajanlar, tek GPU görev kuyruğu, Handsfree dahil 3 yönlü akıllı birleştirme, `/memory`, `/cmd`, `/todo`, `/git` (yan yana fark dahil) ve `/mcp`.
-- Oturum içerikleri Windows DPAPI ile korunur. Yerel ayarlar, proje yolları ve kayıtlar `%LOCALAPPDATA%\GCodeUltra` altında tutulur. Kaldırma adımları için [docs/UNINSTALL.md](docs/UNINSTALL.md), güvenlik bildirimleri için [SECURITY.md](SECURITY.md), katkı kuralları için [CONTRIBUTING.md](CONTRIBUTING.md) dosyalarına bakın. Gerçek ücretli GPU doğrulaması kullanıcı hesabında ayrı bütçe ve onay ile yapılmalıdır.
+1. Eşleşme mesajını gördükten sonra `GCodeUltra-Setup.exe` dosyasını çalıştırın ve kurulum sihirbazını tamamlayın.
+2. Başlat menüsünden **GCodeUltra** uygulamasını açın.
+3. Sol üstte **Proje seç** düğmesine basın. İlk deneme için güvendiğiniz küçük bir klasör seçin.
+4. **Projeyi tara** düğmesine basın. Dosya sayısını, toplam boyutu ve uzantı dağılımını görmelisiniz. Bu işlem GPU başlatmaz.
 
-## 1.0.0 yayın adayı
+<details>
+<summary>Masaüstü görünümünü aç</summary>
 
-Bulut senaryoları yerel benzetimlerle sınandı. Gerçek GPU, kalıcı disk ve Cloud Storage doğrulaması bekliyor.
+![Örnek proje seçilmişken sohbet, yerel tarama ve izin modu](docs/images/workspace.png)
 
-- /team alt ajanları dosyaları arar. İlgili içerikler bağlı modele gönderilir. Düzenlemeler proje izinlerinden geçer ve /undo için yedeklenir. Test ajanı test kodu önerir, testleri ayrıca çalıştırın.
-- Windows DPAPI görev komutlarını ve çıktılarını korur. Eski kayıtlar servis ilk başladığında dönüştürülür. Proje yolu, durum ve zaman bilgileri açık tutulur.
-- Bağlantı denetimi kurulum başlarken devreye girer. Yerel gözetmen VM meta verisini yeniler. Sinyal kesilince konuk işletim sistemi kapanmayı dener. Silmeyi ve geçici disk kontrolünü yerel gözetmen yürütür. Bilgisayar kapanırsa kaynakların silinmesini Google Cloud üzerinden ayrıca doğrulayın. Arka plan seçimi için bilgisayar ve gözetmen açık kalmalıdır.
-- Varsayılan /storage mode ephemeral geçici depolama kullanır. Kalıcı depolar için önce /storage budget 30 gibi bir aylık USD tahmini belirleyin. Bu bir faturalandırma sınırı sağlamaz. Depolama ve aktarım oturum süresine dahil edilmez.
-- /storage prepare pd g96 maya us-central1-b onay sonrası ücretli disk oluşturur. Maya ve tek dosyalı GGUF desteklenir. G4 için Hyperdisk Balanced kullanılır. Disk sonraki oturumlarda aynı konumda tekrar bağlanır.
-- /storage prepare gcs g96 q2-q4_k_m KOVA HİZMET_HESABI aynı projedeki özel kovayı ve URL imzalama yetkisi bulunan hizmet hesabını kullanır. Yalnız tek GGUF desteklenir. Bir saatlik imzalı bağlantı VM meta verisine girer. Bu veriyi paylaşmayın.
-- /storage kayıtları gösterir. /storage cleanup 14 öneri eşiğini ayarlar. /storage prune ile listelenen boşta depoları kontrol edin. TEMIZLE onayı bu disk ve nesneleri siler. Kova sürümleme ve saklama ayarları ek maliyet oluşturabilir.
+</details>
 
-## Geliştirme
+### 4. Terminalden deneyin
 
-Python 3.12 x64 ve Windows üzerinde temiz bir sanal ortam oluşturun. `python -m pip install -r requirements.lock` ile bağımlılıkları yükleyin. `python cli_entry.py scan` ve `python desktop.py` ile çalıştırın. Test için `python -m unittest discover -s tests` ve `python desktop.py --self-test` kullanın. Paket oluşturmak için sanal ortam etkinken `packaging/windows/build.ps1` dosyasını Inno Setup 6 derleyicisinin yoluyla çalıştırın. Hiçbir test gerçek GPU açmamalıdır.
+Aynı proje klasöründe **yeni bir PowerShell veya Git Bash** açın.
 
-## Kaynaklar ve lisanslar
+```powershell
+gcu --version
+gcu scan
+gcu
+```
 
-Bu özel önizleme, önceki G4-Hacx bağdaştırıcısındaki proje ajanını uyarlıyor. [HacxGPT-CLI](https://github.com/HacxGPT-Official/HacxGPT-CLI) projesine atıf ve özgün lisans third_party klasöründedir. Değişiklikler bağımsız arayüz, kalıcı izinler, proje kilidi ve model incelemesini içerir. Önceki HacxGPT uygulaması, model dosyaları ve kişisel Google Cloud yapılandırması pakete eklenmedi. Dağıtım incelemesi bitene kadar herkese açık yayımlamayın.
+İlk komut `GCodeUltra 1.0.0` yazdırır. İkinci komut yerel taramayı çalıştırır. Üçüncü komut etkileşimli oturumu açar. Burada `/help` ile komut listesini görebilirsiniz.
 
-Qt ve PySide6 dinamik kütüphaneleri değiştirilmeden kullanılır. İlgili LGPL ve GPL metinleri third_party klasöründe. [Qt kaynakları](https://download.qt.io/official_releases/qt/) ve [Qt for Python kaynakları](https://download.qt.io/official_releases/QtForPython/).
+<a id="bulut"></a>
+## Google Cloud’a bağlanma
+
+Yerel tarama için bu bölümü atlayabilirsiniz. Mevcut bir model tüneliniz varsa önce `gcu status` ile bağlantıyı kontrol edin.
+
+### 1. Hesap ve proje
+
+Google Chrome ve Windows OpenSSH istemcisi gerekir. **Google Cloud → Google ile giriş** üzerinden oturum açın. Google Cloud CLI eksikse uygulama kurulum için onay ister.
+
+1. **Projeleri listele** ile hesabınızdaki projeleri bulun. Proje kimliğini ve varsayılan konumu kontrol edin.
+2. **Projeyi bağla** ve ardından **Durumu doğrula** düğmelerini kullanın. Yeni proje, faturalandırma bağlantısı ve API etkinleştirme adımlarındaki onayları ayrı ayrı okuyun.
+3. Kredi kullanacaksanız **Kredi ekranını bağla** ile açılan ayrı Chrome profilinde doğru hesaba giriş yapın. **Yenile** ile bakiyeyi kontrol edin. Uygulama yalnızca *Welcome credit* satırını okur. Seçtiğiniz hizmetin kredi kapsamını ayrıca kontrol edin.
+
+![Google Cloud proje bağlantısı ve Welcome Credit doğrulama alanları](docs/images/cloud.png)
+
+### 2. GPU ve modeli birlikte seçin
+
+**Model kütüphanesi** ekranında önce ekran kartını, ardından modeli seçin. İlk denemede bağlamı **Otomatik**, depolamayı **Geçici disk** olarak bırakın. Seçim bir sonraki oturuma uygulanır.
+
+![G4, L4 ve A100 profillerinde model, bağlam ve tahmini VRAM kullanımının değişimi](docs/images/profiles.gif)
+
+Bellek tahmini kart kapasitesini aşıyorsa daha küçük bir model veya daha kısa bağlam deneyin. `/matrix` ile çalıştırıcı desteğini, `/vram g96 q2-q4_k_m` ile bellek tahminini inceleyin. Model ağırlıkları kurulum paketinde bulunmaz.
+
+<details>
+<summary>Model kütüphanesi ve Hugging Face ekranını aç</summary>
+
+![Hugging Face alanı ve hazır Qwen modellerinin listesi](docs/images/models.png)
+
+</details>
+
+### 3. Önce fiyatı görün
+
+**GPU yönetimi** sayfasında konum, süre, para birimi ve korunacak rezervi seçin. **Fiyat ve süre** yalnızca tahmin üretir. Otomatik fiyat hesabına %20 pay eklenir. Trafik, vergi ve kalıcı depolama ayrıca ücretlendirilebilir.
+
+![GPU yönetiminde Spot oturum seçenekleri, rezerv, SSH bağlantısı ve silme düğmesi](docs/images/gpu.png)
+
+### 4. Oturumu başlatın ve bağlanın
+
+Maliyeti ve veri konumunu kabul ediyorsanız **Korumalı başlat** seçeneğini kullanın. **Durum** ekranından kurulumu izleyin. Model hazır olduğunda **SSH bağlan** düğmesine basın ve proje sohbetine dönün. İlk göreviniz için salt okunur bir plan isteyebilirsiniz.
+
+```text
+/plan Bu projede testler nasıl çalışıyor? Eksik testleri dosya adlarıyla listele.
+```
+
+### 5. İşiniz bitince kaynakları kontrol edin
+
+**Aramayı durdur** yeni denemeleri keser. Gönderilmiş bir istek yine de tamamlanabilir. **Durum** ekranını kontrol edin. Açılmış sunucuyu kaldırmak için **VM ve diski sil** seçeneğini kullanın.
+
+```powershell
+gcu cloud session
+gcu cloud stop
+```
+
+`SIL` onayından önce sunucu adını kontrol edin. Sonrasında [VM listesinden](https://console.cloud.google.com/compute/instances) ve [disk listesinden](https://console.cloud.google.com/compute/disks) sonucu doğrulayın. Pencereyi kapatmak kaynakları silmez. Kalıcı diskler ve Cloud Storage nesneleri ayrı yönetilir.
+
+[Spot araması, kredi sınırları ve depolama rehberi →](docs/operations.md)
+
+<a id="komutlar"></a>
+## Günlük kullanım
+
+PowerShell’de `gcu` yazarak sohbeti açın. Aşağıdaki komutları sohbet satırına girin.
+
+| Komut | İşlev |
+| --- | --- |
+| `/manual` · `/auto` · `/handsfree` | Proje izinlerini değiştirir. Varsayılan mod Auto’dur. |
+| `/plan hedef` · `/grill-me hedef` | Plan çıkarır veya gereksinimleri sorularla netleştirir. |
+| `/agent görev` · `/go` | Bir görevi yürütür veya önceki planı uygular. |
+| `/team hedef` | Geliştirme, test önerileri ve inceleme için alt ajanları çalıştırır. |
+| `/review src/main.py` | Dosyayı iki ayrı bakış açısından inceler. |
+| `/web konu` | Proje bağlamında araştırma yapar. Normal ajan görevlerinde de otomatik araştırma yapılabilir. |
+| `/tasks` · `/attach` · `/takeover` | Terminalde görevleri listeler, canlı izler veya kontrolü devralır. |
+| `/resume` · `/continue` | Eski bir oturumu açar veya yarım kalan görevi sürdürür. |
+| `/git diff` · `/undo` | Farkları gösterir veya son kayıtlı dosya düzenlemesini geri alır. |
+
+> [!TIP]
+> İlk görevde `/manual` kullanın. `/handsfree` seçimi proje için kalıcıdır. Komutlar Windows hesabınızın yetkileriyle çalışır. `/undo` terminal komutlarının yan etkilerini geri alamaz.
+
+### Veri gizliliği
+
+Yerel tarama dosya istatistiklerini bilgisayarda hesaplar. Ajan çalışırken görev metni, okunan dosya içerikleri ve araç çıktıları bağlı modele gidebilir. Web aramasında sorgular arama hizmetine iletilir. Gizli anahtarları ve özel bağlantıları görevlerden uzak tutun.
+
+Oturum verileri `%LOCALAPPDATA%\GCodeUltra` altında saklanır. Windows DPAPI görev komutlarını ve çıktılarını korur. Proje yolları, zamanlar ve durum bilgileri açık kalır.
+
+<a id="yardim"></a>
+## Sorun giderme
+
+| Belirti | Kontrol |
+| --- | --- |
+| `gcu` bulunamadı | Terminali yeniden açın. Varsayılan kurulumda PowerShell’den `& "$env:LOCALAPPDATA\Programs\GCodeUltra\gcu.exe" --version` komutunu deneyin. |
+| Tünel çevrimdışı | `gcu cloud session` ile durumu kontrol edin. Model hazırsa `gcu cloud connect` ve ardından `gcu status` çalıştırın. |
+| Kredi okunamıyor | Ayrı Chrome profilindeki hesabı ve faturalandırma projesini kontrol edin. Bakiyeyi doğrulamadan ücretli moda geçmeyin. |
+| Spot kapasitesi bulunamıyor | Aramayı durdurmak için ayrı bir terminalde `gcu cloud cancel` çalıştırın. Ardından oturum durumuna bakın. |
+
+## Geliştiriciler için
+
+Windows x64 ve Python 3.12 ile depoyu klonladığınız klasörde çalıştırın.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock
+.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests
+.\.venv\Scripts\python.exe desktop.py --self-test
+.\.venv\Scripts\python.exe desktop.py
+```
+
+[Katkı rehberi](CONTRIBUTING.md) · [Güvenlik bildirimi](SECURITY.md) · [Kaldırma](docs/UNINSTALL.md) · [Paketleme ve gelişmiş kullanım](docs/operations.md)
+
+## Lisans ve atıf
+
+GCodeUltra, [HacxGPT-CLI](https://github.com/HacxGPT-Official/HacxGPT-CLI) tabanlı bileşenler içerir. Uyarlamalar [CC BY-NC-SA 4.0](LICENSE) kapsamında ticari olmayan kullanım için paylaşılır. [Özgün lisans](third_party/HacxGPT-LICENSE.txt) ve [üçüncü taraf bildirimleri](third_party/) depoda bulunur. Model lisanslarını kullanımdan önce ayrıca inceleyin.
